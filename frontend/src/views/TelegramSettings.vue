@@ -3,34 +3,39 @@
     <v-card-title>{{ $t('telegram.title') }}</v-card-title>
     <v-divider></v-divider>
     <v-card-text>
+      <v-alert v-if="!loading && !oldSettings" type="error" variant="tonal" class="mb-4">
+        {{ $t('setting.loadFailed') }}
+        <v-btn variant="text" @click="loadData">{{ $t('setting.retry') }}</v-btn>
+      </v-alert>
+      <fieldset :inert="loading || !oldSettings" class="border-0">
       <v-alert type="warning" variant="tonal" density="compact" class="mb-4">
         {{ $t('telegram.securityWarning') }}
       </v-alert>
-      <v-row align="center">
+      <v-row align="start">
         <v-col cols="12" sm="6" md="4">
-          <v-switch color="primary" v-model="telegramEnabled" :label="$t('telegram.enabled')" hide-details />
+          <v-switch color="primary" v-model="telegramEnabled" data-setting="telegramEnabled" :label="$t('telegram.enabled')" :hint="$t('telegram.hint.enabled')" persistent-hint />
         </v-col>
         <v-col cols="12" sm="6" md="4">
-          <v-switch color="primary" v-model="telegramNotifyCpu" :label="$t('telegram.notifyCpu')" hide-details />
+          <v-switch color="primary" v-model="telegramNotifyCpu" data-setting="telegramNotifyCpu" :label="$t('telegram.notifyCpu')" :hint="$t('telegram.hint.notifyCpu')" persistent-hint />
         </v-col>
-          <v-col cols="12" sm="6" md="4">
-            <v-switch color="primary" v-model="telegramNotifyNodes" :label="$t('telegram.notifyNodes')" hide-details />
-          </v-col>
         <v-col cols="12" sm="6" md="4">
-          <v-switch color="primary" v-model="telegramReport" :label="$t('telegram.report')" hide-details />
+          <v-switch color="primary" v-model="telegramNotifyNodes" data-setting="telegramNotifyNodes" :label="$t('telegram.notifyNodes')" :hint="$t('telegram.hint.notifyNodes')" persistent-hint />
+        </v-col>
+        <v-col cols="12" sm="6" md="4">
+          <v-switch color="primary" v-model="telegramReport" data-setting="telegramReport" :label="$t('telegram.report')" :hint="$t('telegram.hint.report')" persistent-hint />
         </v-col>
       </v-row>
       <v-row>
         <v-col cols="12" sm="6" md="4">
           <SettingsSecretField
-            v-model="settings.telegramBotToken"
+            v-model="settings.telegramBotToken" data-setting="telegramBotToken"
             :has-secret="settings.telegramBotTokenHasSecret"
             :label="$t('telegram.botToken')"
-            hide-details
+            :hint="$t('telegram.hint.botToken')" persistent-hint
           />
         </v-col>
         <v-col cols="12" sm="6" md="4">
-          <v-text-field v-model="settings.telegramChatID" :label="$t('telegram.chatId')" placeholder="123456789" persistent-placeholder hide-details>
+          <v-text-field v-model="settings.telegramChatID" data-setting="telegramChatID" :label="$t('telegram.chatId')" placeholder="123456789" persistent-placeholder hide-details>
             <template v-slot:append-inner>
               <SettingInfo :text="$t('telegram.hint.chatId')" />
             </template>
@@ -50,7 +55,8 @@
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
-            v-model.number="telegramCpuThreshold"
+            v-model="settings.telegramCpuThreshold" data-setting="telegramCpuThreshold"
+            :error-messages="thresholdError"
             type="number"
             min="1"
             max="100"
@@ -58,7 +64,7 @@
             suffix="%"
             placeholder="90"
             persistent-placeholder
-            hide-details
+            hide-details="auto"
           >
             <template v-slot:append-inner><SettingInfo :text="$t('telegram.hint.cpuThreshold')" /></template>
           </v-text-field>
@@ -67,7 +73,7 @@
       <v-row>
         <v-col cols="12" sm="6" md="4">
           <v-select
-            v-model="settings.telegramTransportMode"
+            v-model="settings.telegramTransportMode" data-setting="telegramTransportMode"
             :items="transportModes"
             item-title="title"
             item-value="value"
@@ -79,12 +85,12 @@
         </v-col>
         <v-col v-if="settings.telegramTransportMode === 'outbound'" cols="12" sm="6" md="8">
           <v-select
-            v-model="settings.telegramOutboundTag"
+            v-model="settings.telegramOutboundTag" data-setting="telegramOutboundTag"
             :items="outboundOptions"
             item-title="title"
             item-value="value"
             :label="$t('telegram.outboundLabel')"
-            :hint="outboundOptions.length === 0 ? $t('telegram.noOutbounds') : ''"
+            :hint="outboundOptions.length === 0 ? $t('telegram.noOutbounds') : $t('telegram.hint.outbound')"
             persistent-hint
           />
         </v-col>
@@ -92,32 +98,32 @@
       <v-row v-if="settings.telegramTransportMode !== 'outbound'">
         <v-col cols="12" sm="6" md="4">
           <SettingsSecretField
-            v-model="settings.telegramProxyURL"
+            v-model="settings.telegramProxyURL" data-setting="telegramProxyURL"
             :has-secret="settings.telegramProxyURLHasSecret"
             :label="$t('telegram.proxyUrl')"
-            hide-details
+            :hint="$t('telegram.hint.proxyUrl')" persistent-hint
           />
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <SettingsSecretField
-            v-model="settings.telegramProxyUsername"
+            v-model="settings.telegramProxyUsername" data-setting="telegramProxyUsername"
             :has-secret="settings.telegramProxyUsernameHasSecret"
             :label="$t('telegram.proxyUsername')"
-            hide-details
+            :hint="$t('telegram.hint.proxyUsername')" persistent-hint
           />
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <SettingsSecretField
-            v-model="settings.telegramProxyPassword"
+            v-model="settings.telegramProxyPassword" data-setting="telegramProxyPassword"
             :has-secret="settings.telegramProxyPasswordHasSecret"
             :label="$t('telegram.proxyPassword')"
-            hide-details
+            :hint="$t('telegram.hint.proxyPassword')" persistent-hint
           />
         </v-col>
       </v-row>
       <v-row>
         <v-col cols="12" md="8">
-          <v-text-field v-model="settings.telegramReportCron" :label="$t('telegram.reportCron')" placeholder="0 9 * * *" persistent-placeholder hide-details>
+          <v-text-field v-model="settings.telegramReportCron" data-setting="telegramReportCron" :label="$t('telegram.reportCron')" placeholder="0 9 * * *" persistent-placeholder hide-details>
             <template v-slot:append-inner><SettingInfo :text="$t('telegram.hint.reportCron')" /></template>
           </v-text-field>
         </v-col>
@@ -129,15 +135,16 @@
           <v-col cols="12" sm="6" md="4">
             <v-switch
               color="primary"
-              v-model="telegramBackupEnabled"
+              v-model="telegramBackupEnabled" data-setting="telegramBackupEnabled"
               :label="$t('telegram.backup.enabled')"
               :disabled="!telegramEnabled"
-              hide-details
+              :hint="$t('telegram.hint.backupEnabled')" persistent-hint
             />
           </v-col>
           <v-col cols="12" sm="6" md="4">
             <v-text-field
-              v-model.number="telegramBackupMaxSizeMB"
+              v-model="settings.telegramBackupMaxSizeMB" data-setting="telegramBackupMaxSizeMB"
+              :error-messages="sizeError"
               type="number"
               min="1"
               max="50"
@@ -146,7 +153,7 @@
               placeholder="45"
               persistent-placeholder
               :disabled="!telegramEnabled"
-              hide-details
+              hide-details="auto"
             >
               <template v-slot:append-inner><SettingInfo :text="$t('telegram.hint.backupMaxSize')" /></template>
             </v-text-field>
@@ -167,28 +174,34 @@
         <v-row>
           <v-col cols="12" md="6">
             <SettingsSecretField
-              v-model="settings.telegramBackupPassphrase"
+              v-model="settings.telegramBackupPassphrase" data-setting="telegramBackupPassphrase"
               :has-secret="settings.telegramBackupPassphraseHasSecret"
               :label="$t('telegram.backup.passphrase')"
-              :disabled="!telegramEnabled"
+              :disabled="!telegramEnabled || removePassphrase"
               :error-messages="telegramBackupPassphraseErrors"
               :hide-details="telegramBackupPassphraseErrors.length === 0"
             />
             <div class="text-caption text-medium-emphasis mt-1">
               {{ $t('telegram.backup.passphraseHint') }}
             </div>
+            <v-checkbox
+              v-if="settings.telegramBackupPassphraseHasSecret === 'true'"
+              v-model="removePassphrase" :disabled="!telegramEnabled || telegramBackupEnabled"
+              :label="$t('telegram.backup.removePassphrase')"
+              :hint="$t('telegram.backup.removePassphraseHint')" persistent-hint color="warning"
+            />
           </v-col>
           <v-col cols="12" md="6">
             <v-row>
               <v-col cols="12" md="6">
                 <v-select
-                  v-model="telegramBackupScheduleMode"
+                  v-model="telegramBackupScheduleMode" data-setting="telegramBackupCron"
                   :items="telegramBackupScheduleOptions"
                   item-title="title"
                   item-value="value"
                   :label="$t('telegram.backup.schedule.title')"
                   :disabled="!telegramEnabled"
-                  hide-details
+                  :hint="$t('telegram.hint.backupSchedule')" persistent-hint
                   @update:model-value="handleTelegramBackupScheduleModeChange"
                 />
               </v-col>
@@ -199,9 +212,10 @@
                   min="1"
                   :max="telegramBackupCustomMax"
                   :label="$t('telegram.backup.schedule.customValue')"
+                  :hint="$t('telegram.hint.backupInterval')" persistent-hint
                   :disabled="!telegramEnabled"
                   :error-messages="telegramBackupScheduleErrors"
-                  :hide-details="telegramBackupScheduleErrors.length === 0"
+                  hide-details="auto"
                   @update:model-value="updateTelegramBackupCronFromSchedule"
                 />
               </v-col>
@@ -213,7 +227,7 @@
                   item-value="value"
                   :label="$t('telegram.backup.schedule.customUnit')"
                   :disabled="!telegramEnabled"
-                  hide-details
+                  :hint="$t('telegram.hint.backupUnit')" persistent-hint
                   @update:model-value="updateTelegramBackupCronFromSchedule"
                 />
               </v-col>
@@ -221,18 +235,20 @@
                 <v-text-field
                   v-model="telegramBackupAdvancedCron"
                   :label="$t('telegram.backup.schedule.advancedCron')"
+                  :hint="$t('telegram.hint.backupCron')" persistent-hint
                   :disabled="!telegramEnabled"
                   :error-messages="telegramBackupScheduleErrors"
-                  :hide-details="telegramBackupScheduleErrors.length === 0"
+                  hide-details="auto"
                   @update:model-value="updateTelegramBackupCronFromSchedule"
                 />
               </v-col>
             </v-row>
           </v-col>
         </v-row>
-        <v-row>
+        <v-row data-setting="telegramBackupExcludeTables" role="group" :aria-label="$t('telegram.backup.excludeTables')">
           <v-col cols="12">
             <div class="text-caption text-medium-emphasis mb-1">{{ $t('telegram.backup.excludeTables') }}</div>
+            <p class="text-body-2">{{ $t('telegram.hint.excludeTables') }}</p>
           </v-col>
           <v-col v-for="table in telegramBackupExcludeTableOptions" :key="table" cols="12" sm="6" md="3">
             <v-checkbox
@@ -257,7 +273,7 @@
           <v-btn
             color="primary"
             :loading="loading"
-            :disabled="!hasUnsavedChanges || telegramBackupScheduleErrors.length > 0 || telegramBackupPassphraseErrors.length > 0"
+            :disabled="!hasUnsavedChanges || !!thresholdError || !!sizeError || telegramBackupScheduleErrors.length > 0 || telegramBackupPassphraseErrors.length > 0"
             @click="save"
           >
             {{ $t('actions.save') }}
@@ -269,25 +285,29 @@
             {{ $t('actions.test') }}
           </v-btn>
         </v-col>
+        <v-col cols="12" md="6" class="text-caption text-medium-emphasis">{{ $t('telegram.hint.test') }}</v-col>
         <v-col cols="12" md="6" v-if="testResult">
           <v-chip :color="testResult.success ? 'success' : 'warning'" label>
             {{ testResult.success ? $t('success') : testResult.errorClass }}
           </v-chip>
         </v-col>
       </v-row>
+      </fieldset>
     </v-card-text>
   </v-card>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { i18n } from '@/locales'
+import { useRoute } from 'vue-router'
+import { focusSetting } from './settingsGuide'
 import HttpUtils from '@/plugins/httputil'
-import { FindDiff } from '@/plugins/utils'
+import { integerInRange, settingsPatch } from './settingsForm'
 import { push } from 'notivue'
 import SettingsSecretField from '@/components/SettingsSecretField.vue'
 import SettingInfo from '@/components/SettingInfo.vue'
-import { normalizeSecretFields, stripSecretPlaceholders } from '@/components/settingsSecretField'
+import { normalizeSecretFields } from '@/components/settingsSecretField'
 import {
   parseTelegramBackupSchedule,
   serializeTelegramBackupSchedule,
@@ -352,7 +372,8 @@ const testLoading = ref(false)
 const detectChatLoading = ref(false)
 const backupRunLoading = ref(false)
 const settings = ref<TelegramSettingsMap>({ ...defaultTelegramSettings })
-const oldSettings = ref<TelegramSettingsMap>({ ...defaultTelegramSettings })
+const oldSettings = ref<TelegramSettingsMap | null>(null)
+const removePassphrase = ref(false)
 const testResult = ref<TelegramResult | null>(null)
 const backupRunStatus = ref<BackupRunStatus | null>(null)
 const backupRunController = ref<AbortController | null>(null)
@@ -365,9 +386,7 @@ const telegramBackupAdvancedCron = ref('')
 const loadData = async () => {
   loading.value = true
   const msg = await HttpUtils.get('api/settings')
-  if (msg.success) {
-    setData(msg.obj ?? {})
-  }
+  if (msg.success && msg.obj) setData(msg.obj)
   loading.value = false
 }
 
@@ -384,15 +403,18 @@ const loadOutbounds = async () => {
   }
 }
 
-onMounted(() => {
-  loadData()
-  loadOutbounds()
+const route = useRoute()
+onMounted(async () => {
+  await Promise.all([loadData(), loadOutbounds()])
+  const key = route.query.setting
+  if (typeof key === 'string' && Object.hasOwn(defaultTelegramSettings, key)) void focusSetting(key)
 })
 onUnmounted(() => {
   backupRunController.value?.abort()
 })
 
 const setData = (data: TelegramSettingsMap) => {
+  removePassphrase.value = false
   const normalized = normalizeSecretFields({ ...defaultTelegramSettings, ...data })
   settings.value = pickTelegramSettings(normalized)
   syncTelegramBackupScheduleFromCron(settings.value.telegramBackupCron)
@@ -409,22 +431,12 @@ const telegramNotifyCpu = boolSetting('telegramNotifyCpu')
 const telegramNotifyNodes = boolSetting('telegramNotifyNodes')
 const telegramReport = boolSetting('telegramReport')
 const telegramBackupEnabled = boolSetting('telegramBackupEnabled')
+watch([telegramEnabled, telegramBackupEnabled], () => { removePassphrase.value = false })
 
-const telegramCpuThreshold = computed({
-  get: () => Number(settings.value.telegramCpuThreshold || 90),
-  set: (value: number) => {
-    const normalized = Number.isFinite(value) && value > 0 ? Math.min(Math.trunc(value), 100) : 90
-    settings.value.telegramCpuThreshold = normalized.toString()
-  },
-})
-
-const telegramBackupMaxSizeMB = computed({
-  get: () => Number(settings.value.telegramBackupMaxSizeMB || 45),
-  set: (value: number) => {
-    const normalized = Number.isFinite(value) ? Math.min(Math.max(Math.trunc(value), 1), 50) : 45
-    settings.value.telegramBackupMaxSizeMB = normalized.toString()
-  },
-})
+const numericError = (value: string, max: number) =>
+  integerInRange(value, 1, max) ? '' : i18n.global.t('setting.integerRange', { min: 1, max })
+const thresholdError = computed(() => numericError(settings.value.telegramCpuThreshold, 100))
+const sizeError = computed(() => telegramEnabled.value ? numericError(settings.value.telegramBackupMaxSizeMB, 50) : '')
 
 const telegramBackupExcludeTables = computed({
   get: () => settings.value.telegramBackupExcludeTables
@@ -470,7 +482,7 @@ const telegramBackupScheduleErrors = computed(() => {
 })
 
 const telegramBackupPassphraseErrors = computed(() => {
-  if (!hasWeakTelegramBackupPassphrase(settings.value.telegramBackupPassphrase)) {
+  if (removePassphrase.value || !telegramEnabled.value || !hasWeakTelegramBackupPassphrase(settings.value.telegramBackupPassphrase)) {
     return []
   }
   return [i18n.global.t('telegram.backup.passphraseMinLength')]
@@ -496,8 +508,12 @@ const handleTelegramBackupScheduleModeChange = () => {
 }
 
 const telegramSettingsPayload = () => {
-  const payload = stripSecretPlaceholders(pickTelegramSettings(settings.value))
-  if (payload.telegramEnabled !== 'true') {
+  const payload = settingsPatch(pickTelegramSettings(settings.value), oldSettings.value)
+  // An empty replacement means the operator cancelled editing. Only the
+  // dedicated checkbox requests deletion of a saved backup passphrase.
+  if (payload.telegramBackupPassphrase === '') delete payload.telegramBackupPassphrase
+  if (removePassphrase.value && !telegramBackupEnabled.value) payload.telegramBackupPassphrase = ''
+  if (settings.value.telegramEnabled !== 'true') {
     delete payload.telegramBackupEnabled
     delete payload.telegramBackupPassphrase
     delete payload.telegramBackupPassphraseHasSecret
@@ -509,7 +525,7 @@ const telegramSettingsPayload = () => {
 }
 
 const persistTelegramSettings = async (showToast = true): Promise<boolean> => {
-  if (telegramBackupScheduleErrors.value.length > 0 || telegramBackupPassphraseErrors.value.length > 0) {
+  if (!oldSettings.value || thresholdError.value || sizeError.value || telegramBackupScheduleErrors.value.length > 0 || telegramBackupPassphraseErrors.value.length > 0) {
     return false
   }
   loading.value = true
@@ -591,11 +607,20 @@ const sendTelegramBackupNow = async () => {
 }
 
 const hasUnsavedChanges = computed(() => {
-  return !FindDiff.deepCompare(settings.value, oldSettings.value)
+  return Object.keys(telegramSettingsPayload()).length > 0
 })
 </script>
 
 <style scoped>
+:deep(.v-messages__message) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+:deep(.v-switch .v-label) {
+  white-space: normal;
+}
+
 .telegram-backup-disabled {
   opacity: 0.62;
 }

@@ -7,7 +7,7 @@
     @close="enableEditor = false"
     @save="saveEditor"
     />
-  <v-card>
+  <v-card variant="outlined" class="pa-4 mt-4">
     <v-row>
       <v-col cols="12" sm="6" md="3" lg="2" v-if="optionMixed">
         <v-text-field type="number" v-model.number="mixedPort" min="1" max="65535" :label="$t('setting.mixedPort')" hide-details>
@@ -69,35 +69,35 @@
         </v-select>
       </v-col>
     </v-row>
-    <v-card-actions>
+    <v-card-actions class="flex-wrap px-0">
       <v-spacer></v-spacer>
       <v-btn @click="openEditor" variant="outlined" hide-details>{{ $t('editor') }}</v-btn>
-      <v-menu v-model="menu" :close-on-content-click="false" location="start">
+      <v-menu v-model="menu" :close-on-content-click="false" location="bottom end" max-width="380">
         <template v-slot:activator="{ props }">
           <div class="d-flex align-center ga-1">
-            <v-btn v-bind="props" hide-details variant="tonal">{{ $t('setting.jsonSubOptions') }}</v-btn>
+            <v-btn data-setting="subClashExt" v-bind="props" hide-details variant="tonal">{{ $t('setting.jsonSubOptions') }}</v-btn>
             <SettingInfo :text="$t('setting.hint.subClashOptions')" />
           </div>
         </template>
         <v-card>
           <v-list>
-            <v-list-item>
-              <v-switch v-model="optionMixed" color="primary" :label="$t('setting.mixedPort')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionMixed" color="primary" :label="$t('setting.mixedPort')" :hint="$t('setting.hint.subClashMixedPort')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="optionTun" color="primary" :label="$t('setting.tun')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionTun" color="primary" :label="$t('setting.tun')" :hint="$t('setting.hint.subClashTun')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="optionExt" color="primary" :label="$t('basic.exp.extController')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionExt" color="primary" :label="$t('basic.exp.extController')" :hint="$t('setting.hint.subClashExternalController')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="optionLog" color="primary" :label="$t('basic.log.title')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionLog" color="primary" :label="$t('basic.log.title')" :hint="$t('setting.hint.subClashLogLevel')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="optionDns" color="primary" :label="$t('pages.dns')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionDns" color="primary" :label="$t('pages.dns')" :hint="$t('setting.hint.subClashDns')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="optionRules" color="primary" :label="$t('pages.rules')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="optionRules" color="primary" :label="$t('pages.rules')" :hint="$t('setting.hint.subClashRules')" persistent-hint />
             </v-list-item>
           </v-list>
         </v-card>
@@ -174,7 +174,7 @@ export default {
     saveEditor(data:string) {
       try {
         const result = yaml.parse(data)
-        if (typeof result != 'object' || Array.isArray(result)) throw new Error()
+        if (result === null || typeof result !== 'object' || Array.isArray(result)) throw new Error()
       } catch (e) {
         push.error({
           message: i18n.global.t('failed') + ": " + i18n.global.t('error.invalidData'),
@@ -199,7 +199,8 @@ export default {
     metaJson: {
       get() {
         try {
-          return yaml.parse(this.settings.subClashExt)??{}
+          const data = yaml.parse(this.settings.subClashExt)
+          return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
         } catch (e) {
           return {}
         }
@@ -209,18 +210,18 @@ export default {
       }
     },
     optionMixed: {
-      get() { return this.metaJson['mixed-port']>0 },
+      get() { return this.metaJson['mixed-port'] != null },
       set(v:boolean) {
         this.updateMetaJson(v ? this.defaultConfig['mixed-port'] : null, 'mixed-port')
         this.updateMetaJson(v ? this.defaultConfig['allow-lan'] : null, 'allow-lan')
       }
     },
     optionTun: {
-      get() { return this.metaJson['tun']?.['enable']?? false },
+      get() { return this.metaJson['tun'] != null },
       set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['tun'] : null, 'tun') }
     },
     optionExt: {
-      get() { return this.metaJson['external-controller']?.length>0 },
+      get() { return this.metaJson['external-controller'] != null },
       set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['external-controller'] : null, 'external-controller') }
     },
     optionLog: {
@@ -228,11 +229,11 @@ export default {
       set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['log-level'] : null, 'log-level') }
     },
     optionDns: {
-      get() { return this.metaJson['dns']?.['enable']?? false },
+      get() { return this.metaJson['dns'] != null },
       set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['dns'] : null, 'dns') }
     },
     optionRules: {
-      get() { return this.metaJson['rules']?.length>0 },
+      get() { return Array.isArray(this.metaJson.rules) },
       set(v:boolean) {
         this.updateMetaJson(v ? this.defaultConfig['rules'] : null, 'rules')
         this.updateMetaJson(v ? this.defaultConfig['mode'] : null, 'mode')
@@ -263,7 +264,7 @@ export default {
       set(v:boolean) { this.updateMetaJson({ ...this.metaJson['tun'], 'enable': v }, 'tun') }
     },
     rules: {
-      get() { return this.metaJson.rules.length > 0 ? this.metaJson.rules.filter((r:string) => r != "MATCH,Proxy") : [] },
+      get() { return Array.isArray(this.metaJson.rules) ? this.metaJson.rules.filter((r:string) => r != "MATCH,Proxy") : [] },
       set(v:string[]) {
         let newRules = <string[]>[]
         v.forEach((r:string) => { newRules.push(r) })          

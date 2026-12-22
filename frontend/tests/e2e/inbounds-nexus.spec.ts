@@ -21,7 +21,7 @@ test('nexus inbounds list opens the drawer, tracks dirty, and saves', async ({ p
 
   // Editing the tag flips the unsaved-changes indicator.
   const tag = `nexus-pilot-${Date.now()}`
-  await page.getByLabel('Tag').fill(tag)
+  await drawer.getByRole('textbox', { name: 'Tag', exact: true }).fill(tag)
   await expect(drawer.getByText('Unsaved changes')).toBeVisible()
 
   // Save closes the drawer and the new inbound appears in the table. A Vuetify

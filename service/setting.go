@@ -3,6 +3,8 @@ package service
 import (
 	"crypto/tls"
 	"encoding/json"
+	"io"
+	"math"
 	"net"
 	"net/netip"
 	"net/url"
@@ -21,6 +23,7 @@ import (
 	"github.com/deposist/s-ui-x-extended/util/common"
 	"github.com/deposist/s-ui-x-extended/util/ssrf"
 
+	"gopkg.in/yaml.v3"
 	"gorm.io/gorm"
 )
 
@@ -682,11 +685,14 @@ func (s *SettingService) validateCertificatePair(certFile, keyFile string) error
 	if certFile == "" {
 		return nil
 	}
-	if err := s.fileExists(certFile); err != nil {
-		return err
-	}
-	if err := s.fileExists(keyFile); err != nil {
-		return err
+	for _, path := range []string{certFile, keyFile} {
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return common.NewError("certificate and key must be regular files")
+		}
 	}
 	_, err := tls.LoadX509KeyPair(certFile, keyFile)
 	return err
@@ -737,7 +743,7 @@ func normalizeStartupListenerHost(host string) (string, bool) {
 
 func (s *SettingService) LoadPanelSettingsForData(host string) (PanelLoadSettings, error) {
 	keys := []string{"config", "subURI", "subKeyFile", "subCertFile", "subDomain", "subPort", "subPath", "subJsonURI", "subClashURI", "trafficAge"}
-	values, err := s.getSettingsSnapshot(keys...)
+	values, err := s.getSettingsSnapshot(database.GetDB(), keys...)
 	if err != nil {
 		return PanelLoadSettings{}, err
 	}
@@ -754,8 +760,7 @@ func (s *SettingService) LoadPanelSettingsForData(host string) (PanelLoadSetting
 	}, nil
 }
 
-func (s *SettingService) getSettingsSnapshot(keys ...string) (map[string]string, error) {
-	db := database.GetDB()
+func (s *SettingService) getSettingsSnapshot(db *gorm.DB, keys ...string) (map[string]string, error) {
 	if db == nil {
 		return nil, common.NewError("database is not initialized")
 	}
@@ -1050,6 +1055,9 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 	if err = s.validateAll(settings); err != nil {
 		return err
 	}
+	if err = s.validateRelatedSettings(tx, settings); err != nil {
+		return err
+	}
 	for _, key := range sortedSettingKeys(settings) {
 		obj := settings[key]
 		if strings.HasSuffix(key, "HasSecret") {
@@ -1127,23 +1135,13 @@ func isEditableSettingKey(key string) bool {
 }
 
 func (s *SettingService) validateAll(settings map[string]string) error {
-	if err := s.validateSubscriptionPathSettings(settings); err != nil {
-		return err
-	}
 	for _, key := range sortedSettingKeys(settings) {
 		obj := settings[key]
 		if strings.HasSuffix(key, "HasSecret") {
 			continue
 		}
-		if key == "webPort" || key == "subPort" {
-			if err := validateIntRange(key, obj, 1, 65535); err != nil {
-				return err
-			}
-		}
-		if key == "trafficAge" {
-			if age, err := strconv.Atoi(strings.TrimSpace(obj)); err == nil && age == 0 {
-				return common.NewError("invalid trafficAge setting: 0 is reserved")
-			}
+		if err := validatePanelSettingInput(key, obj); err != nil {
+			return err
 		}
 		if (key == "telegramProxyURL" || key == "paidSubProxyURL") && obj != "" && obj != StoredSecretMarker {
 			if err := validateTelegramProxyURL(obj); err != nil {
@@ -1168,25 +1166,59 @@ func (s *SettingService) validateAll(settings map[string]string) error {
 		if err := validateIpCertSettingInput(key, obj); err != nil {
 			return err
 		}
-		if key == "forceCookieSecure" || key == "sessionSameSiteStrict" {
-			if _, err := strconv.ParseBool(obj); err != nil {
-				return common.NewError("invalid boolean setting: ", key)
-			}
-		}
 		if isDomainSetting(key) {
 			if err := util.ValidateHostname(obj); err != nil {
 				return common.NewErrorf("%s: %v", key, err)
-			}
-		}
-		if obj != "" && isCertificatePathSetting(key) {
-			if err := s.fileExists(obj); err != nil {
-				return common.NewError(" -> ", obj, " is not exists")
 			}
 		}
 		if isPathSetting(key) {
 			if _, err := normalizeAndValidatePathSetting(key, obj); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// Retention jobs convert whole days to time.Duration before subtracting
+// them from the current time. An overflowing cutoff could delete fresh data.
+const maxRetentionDays = int(math.MaxInt64 / (24 * time.Hour))
+
+func validatePanelSettingInput(key, value string) error {
+	switch key {
+	case "webURI", "subURI", "subJsonURI", "subClashURI":
+		// Node links and subscription IDs are appended to these base paths.
+		// A query would turn the suffix into part of a parameter value.
+		if strings.Contains(value, "?") || value != strings.TrimSpace(value) {
+			return common.NewError("invalid base URL setting: ", key)
+		}
+		return validateHTTPURL(value, key == "webURI" || key == "subURI")
+	case "webListen", "subListen":
+		if _, err := netip.ParseAddr(value); err != nil && value != "" {
+			host := strings.TrimSuffix(value, ".")
+			if host == "" || util.ValidateHostname(host) != nil {
+				return common.NewError("invalid listener address: ", key)
+			}
+		}
+	case "timeLocation":
+		if _, err := time.LoadLocation(value); err != nil {
+			return common.NewError("invalid time zone")
+		}
+	case "webPort", "subPort":
+		return validateIntRange(key, value, 1, 65535)
+	case "trafficAge":
+		// A legacy zero disables collection. Leave it readable on startup.
+		return validateIntRange(key, value, 1, maxRetentionDays)
+	case "auditRetentionDays", "ipHistoryRetentionDays":
+		return validateIntRange(key, value, 0, maxRetentionDays)
+	case "sessionMaxAge":
+		// Cookie MaxAge is an int in seconds, including on 32-bit platforms.
+		return validateIntRange(key, value, 0, math.MaxInt32/60)
+	case "subUpdates":
+		return validateIntRange(key, value, 0, math.MaxInt32)
+	case "forceCookieSecure", "sessionSameSiteStrict", "ipShowRaw", "subEncode", "subShowInfo", "subSecretRequired":
+		if _, err := strconv.ParseBool(value); err != nil {
+			return common.NewError("invalid boolean setting: ", key)
 		}
 	}
 	return nil
@@ -1199,15 +1231,6 @@ func sortedSettingKeys(settings map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func isCertificatePathSetting(key string) bool {
-	switch key {
-	case "webCertFile", "webKeyFile", "subCertFile", "subKeyFile":
-		return true
-	default:
-		return false
-	}
 }
 
 func isPathSetting(key string) bool {
@@ -1313,11 +1336,6 @@ func (s *SettingService) recordTelegramBackupPassphraseChanged(actor string, con
 	}
 }
 
-func (s *SettingService) fileExists(path string) error {
-	_, err := os.Stat(path)
-	return err
-}
-
 func normalizeAndValidatePathSetting(key string, path string) (string, error) {
 	path = normalizeURLPath(path)
 	if err := util.ValidatePath(path, reservedPathPrefixesForSetting(key)); err != nil {
@@ -1359,29 +1377,68 @@ func reservedPathPrefixesForSetting(key string) []string {
 	return reserved
 }
 
-func (s *SettingService) validateSubscriptionPathSettings(settings map[string]string) error {
-	pathKeys := []string{"subPath", "subJsonPath", "subClashPath"}
-	touched := false
-	for _, key := range pathKeys {
-		if _, ok := settings[key]; ok {
-			touched = true
-			break
-		}
-	}
-	if !touched {
-		return nil
-	}
-
-	paths := make(map[string]string, len(pathKeys))
-	for _, key := range pathKeys {
-		value, ok := settings[key]
-		if !ok {
-			var err error
-			value, err = s.getString(key)
-			if err != nil {
-				return err
+// Resolve dependent fields in the same transaction as the write. A partial
+// edit must account for saved values without rewriting untouched settings.
+func (s *SettingService) validateRelatedSettings(tx *gorm.DB, patch map[string]string) error {
+	var keys []string
+	for _, group := range [][]string{
+		{"webListen", "webPort", "subListen", "subPort"},
+		{"webCertFile", "webKeyFile"},
+		{"subCertFile", "subKeyFile"},
+		{"subPath", "subJsonPath", "subClashPath"},
+		{"ipCertEnabled", "ipCertTargetIP"},
+	} {
+		for _, key := range group {
+			if _, ok := patch[key]; ok {
+				keys = append(keys, group...)
+				break
 			}
 		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	values, err := s.getSettingsSnapshot(tx, keys...)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if value, changed := patch[key]; changed {
+			values[key] = value
+		}
+	}
+	if _, ok := values["webPort"]; ok {
+		webPort, webErr := strconv.Atoi(values["webPort"])
+		subPort, subErr := strconv.Atoi(values["subPort"])
+		if webErr != nil || subErr != nil {
+			return common.NewError("invalid listener port")
+		}
+		if startupListenersOverlap(startupListener{values["webListen"], webPort}, startupListener{values["subListen"], subPort}) {
+			return common.NewError("web and subscription listeners overlap")
+		}
+	}
+	for _, prefix := range []string{"web", "sub"} {
+		if cert, ok := values[prefix+"CertFile"]; ok {
+			if err := s.validateCertificatePair(cert, values[prefix+"KeyFile"]); err != nil {
+				return common.NewError("invalid certificate or private key for ", prefix)
+			}
+		}
+	}
+	if _, ok := values["subPath"]; ok {
+		if err := s.validateSubscriptionPathSettings(values); err != nil {
+			return err
+		}
+	}
+	if enabled, _ := strconv.ParseBool(values["ipCertEnabled"]); enabled {
+		return validateIssuableIP(values["ipCertTargetIP"])
+	}
+	return nil
+}
+
+func (s *SettingService) validateSubscriptionPathSettings(settings map[string]string) error {
+	paths := make(map[string]string, 3)
+	for _, key := range []string{"subPath", "subJsonPath", "subClashPath"} {
+		value := settings[key]
 		normalized, err := normalizeAndValidatePathSetting(key, value)
 		if err != nil {
 			return err
@@ -1420,24 +1477,31 @@ func validateSubscriptionSettingInput(key string, value string) error {
 		if err != nil || limit <= 0 || limit > 10000 {
 			return common.NewError("invalid rate-limit setting: ", key)
 		}
-	case "subJsonURI", "subClashURI", "subSupportUrl", "subProfileUrl":
-		if err := validateOptionalHTTPURL(value); err != nil {
-			return err
+	case "subSupportUrl", "subProfileUrl":
+		return validateOptionalHTTPURL(value)
+	case "subJsonExt":
+		return validateOptionalJSONObject(value, key)
+	case "subClashExt":
+		if value == "" {
+			return nil
+		}
+		decoder := yaml.NewDecoder(strings.NewReader(value))
+		var template map[string]any
+		if err := decoder.Decode(&template); err != nil || template == nil {
+			return common.NewError("invalid Clash YAML mapping")
+		}
+		if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
+			return common.NewError("expected a single Clash YAML document")
 		}
 	case "subJsonFragment":
-		if err := validateOptionalJSONObject(value, key); err != nil {
-			return err
-		}
+		return validateOptionalJSONObject(strings.TrimSpace(value), key)
 	case "subJsonNoises":
-		if err := validateOptionalJSONArray(value, key); err != nil {
-			return err
-		}
+		return validateOptionalJSONArray(value, key)
 	}
 	return nil
 }
 
 func validateOptionalJSONObject(value string, key string) error {
-	value = strings.TrimSpace(value)
 	if value == "" {
 		return nil
 	}
@@ -1467,6 +1531,10 @@ func validateOptionalJSONArray(value string, key string) error {
 }
 
 func validateOptionalHTTPURL(value string) error {
+	return validateHTTPURL(value, false)
+}
+
+func validateHTTPURL(value string, allowLocal bool) error {
 	if containsControlCharacter(value) {
 		return common.NewError("invalid URL setting")
 	}
@@ -1475,7 +1543,7 @@ func validateOptionalHTTPURL(value string) error {
 		return nil
 	}
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Host == "" {
+	if err != nil || parsed.Hostname() == "" {
 		return common.NewError("invalid URL setting")
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
@@ -1484,10 +1552,13 @@ func validateOptionalHTTPURL(value string) error {
 	if parsed.User != nil {
 		return common.NewError("invalid URL setting")
 	}
-	if host := parsed.Hostname(); host != "" {
-		if addr, err := netip.ParseAddr(host); err == nil && ssrf.IsBlockedAddr(addr) {
+	if port := parsed.Port(); port != "" {
+		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
 			return common.NewError("invalid URL setting")
 		}
+	}
+	if addr, err := netip.ParseAddr(parsed.Hostname()); !allowLocal && err == nil && ssrf.IsBlockedAddr(addr) {
+		return common.NewError("invalid URL setting")
 	}
 	if strings.Contains(value, "#") || parsed.Fragment != "" || parsed.RawFragment != "" {
 		return common.NewError("invalid URL setting")
@@ -1680,11 +1751,16 @@ func validatePaidSubExternalURLTemplate(value string) error {
 	if len(value) > 2048 {
 		return common.NewError("paidSubExternalUrlTemplate is too long")
 	}
-	if strings.Contains(value, "{") || strings.Contains(value, "}") {
-		return common.NewError("paidSubExternalUrlTemplate must not contain placeholders in the host")
-	}
+	// Parse before substituting values so placeholders cannot select a host,
+	// scheme, or port. Only the fields expanded by renderExternalURL are valid.
 	if err := validateOptionalHTTPURL(value); err != nil {
 		return common.NewError("invalid paidSubExternalUrlTemplate")
+	}
+	for _, key := range []string{"orderId", "clientId", "tariffId", "amount", "currency", "key"} {
+		value = strings.ReplaceAll(value, "{"+key+"}", "1")
+	}
+	if strings.ContainsAny(value, "{}") {
+		return common.NewError("unknown placeholder in paidSubExternalUrlTemplate")
 	}
 	return nil
 }

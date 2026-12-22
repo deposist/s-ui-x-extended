@@ -32,7 +32,8 @@
               <v-select
                 v-model="directOutbound"
                 density="compact"
-                hide-details
+                :hint="t('regionalPresets.directOutboundHint')"
+                persistent-hint
                 :items="outboundItems"
                 :label="t('regionalPresets.directOutbound')"
                 variant="outlined"
@@ -40,7 +41,7 @@
             </v-col>
             <v-col cols="12">
               <v-select
-                v-model="downloadOutbound"
+                v-model="downloadOutbound" data-setting="ruleSetDownloadMode"
                 density="compact"
                 :hint="t('regionalPresets.ruleSetDownload.hint')"
                 :items="downloadOutboundItems"
@@ -74,7 +75,7 @@
                   </v-chip>
                 </div>
                 <v-switch
-                  v-model="r.state.enabled"
+                  v-model="r.state.enabled" :aria-label="r.title"
                   color="primary"
                   density="compact"
                   hide-details
@@ -108,7 +109,7 @@
                 </v-chip>
               </div>
               <v-switch
-                v-model="awgRuState.enabled"
+                v-model="awgRuState.enabled" :aria-label="t('regionalPresets.awgRuDirect.title')"
                 color="primary"
                 density="compact"
                 hide-details
@@ -121,7 +122,7 @@
                   <v-select
                     v-model="awgRuState.endpointTag"
                     density="compact"
-                    hide-details
+                    :hint="t('regionalPresets.awgRuDirect.endpointHint')" persistent-hint
                     :items="awgEndpointItems"
                     :label="t('regionalPresets.awgRuDirect.endpoint')"
                     variant="outlined"

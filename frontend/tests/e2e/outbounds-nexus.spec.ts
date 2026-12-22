@@ -16,7 +16,7 @@ test('nexus outbounds list: drawer add, action buttons, test-all', async ({ page
   await expect(drawer).toContainText('Add Outbound')
 
   const tag = `obnd-${Date.now()}`
-  await page.getByLabel('Tag').fill(tag)
+  await drawer.getByRole('textbox', { name: 'Tag', exact: true }).fill(tag)
   await drawer.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(tag)).toBeVisible()
   await expect(page.locator('.nexus-drawer.v-navigation-drawer--active')).toHaveCount(0)

@@ -3,7 +3,7 @@
     v-if="showStoredPlaceholder"
     v-bind="$attrs"
     :model-value="''"
-    :placeholder="STORED_SECRET_PLACEHOLDER"
+    :placeholder="$t('setting.secretStored')"
     readonly
     autocomplete="off"
     persistent-placeholder
@@ -13,7 +13,7 @@
         icon="mdi-pencil"
         size="small"
         variant="text"
-        :aria-label="$t('actions.edit')"
+        :aria-label="$t('setting.replaceSecret', { field: $attrs.label })"
         @click.stop="startEditing"
       >
         <v-icon />
@@ -24,7 +24,7 @@
   <v-text-field
     v-else
     v-bind="$attrs"
-    :model-value="modelValue ?? ''"
+    :model-value="modelValue === STORED_SECRET_PLACEHOLDER ? '' : (modelValue ?? '')"
     type="password"
     autocomplete="new-password"
     clearable
@@ -55,7 +55,6 @@ const showStoredPlaceholder = computed(() => {
 
 const startEditing = () => {
   editing.value = true
-  emit('update:modelValue', '')
 }
 
 const updateValue = (value: string | null) => {
@@ -67,7 +66,7 @@ watch(() => props.hasSecret, () => {
 })
 
 watch(() => props.modelValue, (value, previous) => {
-  if (hasStoredSecret(props.hasSecret) && !(value ?? '') && (previous ?? '')) {
+  if (hasStoredSecret(props.hasSecret) && (value === STORED_SECRET_PLACEHOLDER || (!value && previous))) {
     editing.value = false
   }
 })

@@ -22,7 +22,7 @@ export interface CollectionField {
 const props = defineProps<{ data: Record<string, any>; fields: CollectionField[] }>()
 const { t } = useI18n()
 const label = (field: CollectionField) => t(`collectionForms.fields.${field.key}`)
-const hint = (field: CollectionField) => field.kind === 'duration' ? t('collectionForms.durationHint') : field.key
+const hint = (field: CollectionField) => t('collectionForms.hint.' + field.key)
 const list = (value: unknown) => value == null ? [] : Array.isArray(value) ? value : [value]
 const set = (field: CollectionField, value: any) => {
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) delete props.data[field.key]

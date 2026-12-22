@@ -3,7 +3,7 @@
     <v-row>
       <v-col cols="12" sm="6" md="4" v-if="optionDetour">
         <v-select
-          hide-details
+          :hint="$t('dial.hint.detour')" persistent-hint
           :label="$t('dial.detourText')"
           :items="outTags"
           v-model="dial.detour">
@@ -12,7 +12,7 @@
       <v-col cols="12" sm="6" md="4" v-if="optionBind">
         <v-text-field
         :label="$t('dial.bindIf')"
-        hide-details
+        :hint="$t('dial.hint.bindIf')" persistent-hint
         v-model="dial.bind_interface"></v-text-field>
       </v-col>
     </v-row>
@@ -20,22 +20,22 @@
       <v-col cols="12" sm="6" md="4" v-if="optionIPV4">
         <v-text-field
         :label="$t('dial.bindIp4')"
-        hide-details
+        :hint="$t('dial.hint.bindIp4')" persistent-hint
         v-model="dial.inet4_bind_address"></v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionIPV6">
         <v-text-field
         :label="$t('dial.bindIp6')"
-        hide-details
+        :hint="$t('dial.hint.bindIp6')" persistent-hint
         v-model="dial.inet6_bind_address"></v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionBindNoPort">
-        <v-switch v-model="dial.bind_address_no_port" color="primary" :label="$t('dial.bindNoPort')" hide-details></v-switch>
+        <v-switch v-model="dial.bind_address_no_port" color="primary" :label="$t('dial.bindNoPort')" :hint="$t('dial.hint.bindNoPort')" persistent-hint></v-switch>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionProtect">
         <v-text-field
         :label="$t('singbox.protectPath')"
-        hide-details
+        :hint="$t('dial.hint.protect')" persistent-hint
         v-model="dial.protect_path"></v-text-field>
       </v-col>
     </v-row>
@@ -43,17 +43,17 @@
       <v-col cols="12" sm="6" md="4" v-if="optionRM">
         <v-text-field
         :label="$t('singbox.linuxRoutingMark')"
-        hide-details
+        :hint="$t('dial.hint.routingMark')" persistent-hint
         placeholder="0x2024"
         v-model="routingMark"></v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionRA">
-        <v-switch v-model="dial.reuse_addr" color="primary" :label="$t('dial.reuseAddr')" hide-details></v-switch>
+        <v-switch v-model="dial.reuse_addr" color="primary" :label="$t('dial.reuseAddr')" :hint="$t('dial.hint.reuseAddr')" persistent-hint></v-switch>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionNetns">
         <v-text-field
         :label="$t('singbox.networkNamespace')"
-        hide-details
+        :hint="$t('dial.hint.namespace')" persistent-hint
         v-model="dial.netns"></v-text-field>
       </v-col>
     </v-row>
@@ -118,7 +118,7 @@
     <v-row v-if="optionDomainStrategy">
       <v-col cols="12" sm="6" md="4">
         <v-select
-          hide-details
+          :hint="$t('dial.hint.domainStrategy')" persistent-hint
           clearable
           :label="$t('dial.domainStrategy')"
           :items="domainStrategies"
@@ -129,7 +129,7 @@
     <v-row v-if="optionNetworkStrategy">
       <v-col cols="12" sm="6" md="4">
         <v-select
-          hide-details
+          :hint="$t('dial.hint.networkStrategy')" persistent-hint
           :label="$t('singbox.networkStrategy')"
           clearable
           @click:clear="networkStrategy = undefined"
@@ -139,7 +139,7 @@
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="dial.network_strategy != undefined">
         <v-select
-          hide-details multiple chips closable-chips
+          :hint="$t('dial.hint.networkType')" persistent-hint multiple chips closable-chips
           :label="$t('singbox.networkType')"
           :items="networkTypes"
           v-model="dial.network_type">
@@ -147,7 +147,7 @@
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="dial.network_strategy == 'fallback'">
         <v-select
-          hide-details multiple chips closable-chips
+          :hint="$t('dial.hint.fallbackType')" persistent-hint multiple chips closable-chips
           :label="$t('singbox.fallbackNetworkType')"
           :items="networkTypes"
           v-model="dial.fallback_network_type">
@@ -156,7 +156,7 @@
       <v-col cols="12" sm="6" md="4" v-if="dial.network_strategy && dial.network_strategy != 'default'">
         <v-text-field
           v-model="fallbackDelayMs"
-          hide-details
+          :hint="$t('dial.hint.fallbackDelay')" persistent-hint
           type="number"
           min="1"
           suffix="ms"
@@ -171,7 +171,7 @@
     </v-row>
     <v-card-actions class="pt-0">
       <v-spacer></v-spacer>
-      <v-menu v-model="menu" :close-on-content-click="false" location="start">
+      <v-menu v-model="menu" :close-on-content-click="false" location="bottom end" max-width="380">
         <template v-slot:activator="{ props }">
           <div class="d-flex align-center ga-1">
             <v-btn v-bind="props" hide-details variant="tonal">{{ $t('dial.options') }}</v-btn>
@@ -181,31 +181,31 @@
         <v-card>
           <v-list>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionDetour" color="primary" :label="$t('listen.detour')" hide-details></v-switch>
+              <v-switch v-model="optionDetour" color="primary" :label="$t('listen.detour')" :hint="$t('dial.hint.detour')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionBind" color="primary" :label="$t('dial.bindIf')" hide-details></v-switch>
+              <v-switch v-model="optionBind" color="primary" :label="$t('dial.bindIf')" :hint="$t('dial.hint.bindIf')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionIPV4" color="primary" :label="$t('dial.bindIp4')" hide-details></v-switch>
+              <v-switch v-model="optionIPV4" color="primary" :label="$t('dial.bindIp4')" :hint="$t('dial.hint.bindIp4')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionIPV6" color="primary" :label="$t('dial.bindIp6')" hide-details></v-switch>
+              <v-switch v-model="optionIPV6" color="primary" :label="$t('dial.bindIp6')" :hint="$t('dial.hint.bindIp6')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionBindNoPort" color="primary" :label="$t('dial.bindNoPort')" hide-details></v-switch>
+              <v-switch v-model="optionBindNoPort" color="primary" :label="$t('dial.bindNoPort')" :hint="$t('dial.hint.bindNoPort')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionProtect" color="primary" :label="$t('singbox.protectPath')" hide-details></v-switch>
+              <v-switch v-model="optionProtect" color="primary" :label="$t('singbox.protectPath')" :hint="$t('dial.hint.protect')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionRM" color="primary" :label="$t('singbox.routingMark')" hide-details></v-switch>
+              <v-switch v-model="optionRM" color="primary" :label="$t('singbox.routingMark')" :hint="$t('dial.hint.routingMark')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionRA" color="primary" :label="$t('dial.reuseAddr')" hide-details></v-switch>
+              <v-switch v-model="optionRA" color="primary" :label="$t('dial.reuseAddr')" :hint="$t('dial.hint.reuseAddr')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionNetns" color="primary" :label="$t('singbox.networkNamespace')" hide-details></v-switch>
+              <v-switch v-model="optionNetns" color="primary" :label="$t('singbox.networkNamespace')" :hint="$t('dial.hint.namespace')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item>
               <div class="d-flex align-center ga-1">
@@ -232,13 +232,13 @@
               </div>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionDR" color="primary" :label="$t('dial.domainResolver')" hide-details></v-switch>
+              <v-switch v-model="optionDR" color="primary" :label="$t('dial.domainResolver')" :hint="$t('dial.hint.resolver')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionDomainStrategy" color="primary" :label="$t('dial.domainStrategy')" hide-details></v-switch>
+              <v-switch v-model="optionDomainStrategy" color="primary" :label="$t('dial.domainStrategy')" :hint="$t('dial.hint.domainStrategy')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionNetworkStrategy" color="primary" :label="$t('singbox.networkStrategy')" hide-details></v-switch>
+              <v-switch v-model="optionNetworkStrategy" color="primary" :label="$t('singbox.networkStrategy')" :hint="$t('dial.hint.networkStrategy')" persistent-hint></v-switch>
             </v-list-item>
           </v-list>
         </v-card>
@@ -265,8 +265,7 @@ export default {
   },
   methods: {
     hint(key: string): string {
-      const hintKey = (this.$props.fieldHints as Record<string, string>)[key]
-      if (!hintKey) return ''
+      const hintKey = (this.$props.fieldHints as Record<string, string>)[key] || 'types.outbound.hint.' + key
       const translated = this.$t(hintKey)
       return translated === hintKey ? '' : translated
     },

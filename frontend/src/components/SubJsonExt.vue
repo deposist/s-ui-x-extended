@@ -7,9 +7,9 @@
     @close="enableEditor = false"
     @save="saveEditor"
     />
-  <v-card>
+  <v-card variant="outlined" class="pa-4 mt-4">
     <v-row>
-      <v-col cols="12" sm="6" md="3">
+      <v-col cols="12" sm="6">
         <v-select
           v-model="ruleToDirect"
           :items="geoList"
@@ -22,7 +22,7 @@
           </template>
         </v-select>
       </v-col>
-      <v-col cols="12" sm="6" md="3">
+      <v-col cols="12" sm="6">
         <v-select
           v-model="ruleToBlock"
           :items="geoList"
@@ -36,13 +36,47 @@
         </v-select>
       </v-col>
     </v-row>
+    <v-row class="mt-2">
+      <v-col cols="12" sm="6">
+        <v-switch v-model="jsonMux" data-setting="subJsonMux" color="primary" :label="$t('setting.subJsonMux')"
+          :hint="$t('setting.hint.subJsonMux')" persistent-hint />
+      </v-col>
+      <v-col cols="12" sm="6">
+        <v-switch v-model="jsonDirectRules" data-setting="subJsonDirectRules" color="primary" :label="$t('setting.subJsonDirectRules')"
+          :hint="$t('setting.hint.subJsonDirectRules')" persistent-hint />
+      </v-col>
+      <v-col cols="12" md="6">
+        <v-textarea
+          v-model="settings.subJsonFragment" data-setting="subJsonFragment"
+          :error-messages="errors?.subJsonFragment"
+          :label="$t('setting.subJsonFragment')"
+          :hint="$t('setting.hint.subJsonFragment')"
+          persistent-hint
+          rows="2"
+          auto-grow
+          hide-details="auto"
+        />
+      </v-col>
+      <v-col cols="12" md="6">
+        <v-textarea
+          v-model="settings.subJsonNoises" data-setting="subJsonNoises"
+          :error-messages="errors?.subJsonNoises"
+          :label="$t('setting.subJsonNoises')"
+          :hint="$t('setting.hint.subJsonNoises')"
+          persistent-hint
+          rows="2"
+          auto-grow
+          hide-details="auto"
+        />
+      </v-col>
+    </v-row>
     <v-row  v-if="enableLog">
       <v-col cols="12" sm="6" md="3" lg="2">
         <v-select
           hide-details
           :label="$t('basic.log.level')"
           :items="levels"
-          v-model="subJsonExt.log.level">
+          v-model="subJsonExt.log.level" data-setting="subJsonExt.log.level">
           <template #append-inner>
             <SettingInfo :text="$t('setting.hint.subJsonLogLevel')" />
           </template>
@@ -50,7 +84,7 @@
       </v-col>
       <v-col cols="12" sm="6" md="3" lg="2">
         <div class="d-flex align-center ga-1">
-          <v-switch v-model="subJsonExt.log.timestamp" color="primary" :label="$t('setting.timestamp')" hide-details />
+          <v-switch v-model="subJsonExt.log.timestamp" data-setting="subJsonExt.log.timestamp" color="primary" :label="$t('setting.timestamp')" hide-details />
           <SettingInfo :text="$t('setting.hint.subJsonLogTimestamp')" />
         </div>
       </v-col>
@@ -61,17 +95,17 @@
           hide-details
           :label="$t('dns.final')"
           :items="dnsTags"
-          v-model="subJsonExt.dns.final">
+          v-model="subJsonExt.dns.final" data-setting="subJsonExt.dns.final">
           <template #append-inner>
             <SettingInfo :text="$t('setting.hint.subJsonDnsFinal')" />
           </template>
         </v-select>
       </v-col>
-      <v-col cols="12" sm="6" md="3" lg="2">
-        <SimpleDNS :data="proxyDns" :label="$t('setting.globalDns')" />
+      <v-col cols="12" md="6">
+        <SimpleDNS v-model:data="proxyDns" :label="$t('setting.globalDns')" />
       </v-col>
-      <v-col cols="12" sm="6" md="3" lg="2">
-        <SimpleDNS :data="directDns" :label="$t('setting.directDns')" />
+      <v-col cols="12" md="6">
+        <SimpleDNS v-model:data="directDns" :label="$t('setting.directDns')" />
       </v-col>
     </v-row>
     <v-row v-if="enableDns">
@@ -82,7 +116,7 @@
           :items="dnsTags"
           clearable
           @click:clear="delete subJsonExt.default_domain_resolver"
-          v-model="subJsonExt.default_domain_resolver">
+          v-model="subJsonExt.default_domain_resolver" data-setting="subJsonExt.default_domain_resolver">
           <template #append-inner>
             <SettingInfo :text="$t('setting.hint.subJsonDefaultResolver')" />
           </template>
@@ -102,11 +136,11 @@
         </v-select>
       </v-col>
     </v-row>
-    <template v-if="enableInb">
+    <template v-if="tunInbound">
       <v-row>
         <v-col cols="12" sm="6" md="3">
           <v-combobox
-            v-model="inbounds[0].address"
+            v-model="tunInbound.address"
             :items="defaultInb[0].address"
             chips
             multiple
@@ -120,7 +154,7 @@
         <v-col cols="12" sm="6" md="3" lg="2">
           <v-text-field
             type="number"
-            v-model.number="inbounds[0].mtu"
+            v-model.number="tunInbound.mtu"
             hide-details
             label="MTU">
             <template #append-inner>
@@ -132,7 +166,7 @@
       <v-row>
         <v-col cols="12" sm="6" md="3">
           <v-combobox
-            v-model="inbounds[0].exclude_package"
+            v-model="tunInbound.exclude_package"
             :items="['ir.mci.ecareapp','com.myirancell']"
             chips
             multiple
@@ -149,36 +183,36 @@
               v-model="platformProxy"
               hide-details
               color="primary"
-              label="Platform HTTP proxy"
+              :label="$t('setting.platformProxy')"
             ></v-switch>
             <SettingInfo :text="$t('setting.hint.subJsonPlatformProxy')" />
           </div>
         </v-col>
       </v-row>
     </template>
-    <v-card-actions>
+    <v-card-actions class="flex-wrap px-0">
       <v-spacer></v-spacer>
       <v-btn @click="openEditor" variant="outlined" hide-details>{{ $t('editor') }}</v-btn>
-      <v-menu v-model="menu" :close-on-content-click="false" location="start">
+      <v-menu v-model="menu" :close-on-content-click="false" location="bottom end" max-width="380">
         <template v-slot:activator="{ props }">
           <div class="d-flex align-center ga-1">
-            <v-btn v-bind="props" hide-details variant="tonal">{{ $t('setting.jsonSubOptions') }}</v-btn>
+            <v-btn data-setting="subJsonExt" v-bind="props" hide-details variant="tonal">{{ $t('setting.jsonSubOptions') }}</v-btn>
             <SettingInfo :text="$t('setting.hint.subJsonOptions')" />
           </div>
         </template>
         <v-card>
           <v-list>
-            <v-list-item>
-              <v-switch v-model="enableLog" color="primary" :label="$t('basic.log.title')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="enableLog" color="primary" :label="$t('basic.log.title')" :hint="$t('setting.hint.subJsonOptionLog')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="enableDns" color="primary" label="DNS" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="enableDns" color="primary" label="DNS" :hint="$t('setting.hint.subJsonOptionDns')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="enableInb" color="primary" :label="$t('objects.inbound')" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="enableInb" color="primary" :label="$t('objects.inbound')" :hint="$t('setting.hint.subJsonOptionInb')" persistent-hint />
             </v-list-item>
-            <v-list-item>
-              <v-switch v-model="enableExp" color="primary" label="Experimental" hide-details></v-switch>
+            <v-list-item class="py-2">
+              <v-switch v-model="enableExp" color="primary" :label="$t('setting.experimentalTitle')" :hint="$t('setting.hint.subJsonOptionExp')" persistent-hint />
             </v-list-item>
           </v-list>
         </v-card>
@@ -193,11 +227,22 @@ import SimpleDNS from './SimpleDNS.vue'
 import SettingInfo from '@/components/SettingInfo.vue'
 import { push } from 'notivue'
 import { i18n } from '@/locales'
+
+const isObject = (value: unknown): value is Record<string, any> =>
+  !!value && typeof value === 'object' && !Array.isArray(value)
+
+function ruleTags(rule: any): string[] {
+  const tags = rule?.rule_set
+  return Array.isArray(tags) ? tags : typeof tags === 'string' ? [tags] : []
+}
+
 export default {
-  props: ['settings'],
+  props: ['settings', 'errors'],
   data() {
     return {
       menu: false,
+      originalJSON: '',
+      originalText: '',
       enableEditor: false,
       subJsonExt: <any>{},
       levels: ["trace", "debug", "info", "warn", "error", "fatal", "panic"],
@@ -301,8 +346,8 @@ export default {
         { title: "🇻🇳 Vietnam", value: "geosite-vn" },
       ],
       geoList: [
-        { title: "Site-Private", value: "geoip-private" },
-        { title: "IP-Private", value: "geosite-private" },
+        { title: "IP-Private", value: "geoip-private" },
+        { title: "Site-Private", value: "geosite-private" },
         { title: "Site-Ads", value: "geosite-ads" },
         { title: "🇮🇷 Site-Iran", value: "geosite-ir" },
         { title: "🇮🇷 IP-Iran", value: "geoip-ir" },
@@ -379,73 +424,67 @@ export default {
     }
   },
   computed: {
+    jsonMux: {
+      get() :boolean { return this.$props.settings.subJsonMux === 'true' },
+      set(v:boolean) { this.$props.settings.subJsonMux = v ? 'true' : 'false' }
+    },
+    jsonDirectRules: {
+      get() :boolean { return this.$props.settings.subJsonDirectRules === 'true' },
+      set(v:boolean) { this.$props.settings.subJsonDirectRules = v ? 'true' : 'false' }
+    },
     enableLog: {
-      get() :boolean { return this.subJsonExt?.log != undefined },
-      set(v:boolean) { v ? this.subJsonExt.log = this.defaultLog : delete this.subJsonExt.log }
+      get() :boolean { return isObject(this.subJsonExt.log) },
+      set(v:boolean) { v ? this.subJsonExt.log = { ...this.defaultLog } : delete this.subJsonExt.log }
     },
     enableDns: {
-      get() :boolean { return this.subJsonExt?.dns != undefined },
+      get() :boolean { return isObject(this.subJsonExt.dns) },
       set(v:boolean) {
         if (v) {
-          this.subJsonExt.dns = this.defaultDns
+          this.subJsonExt.dns = JSON.parse(JSON.stringify(this.defaultDns))
           if (this.rules == undefined) this.subJsonExt.rules = [{ action: 'sniff' }]
-          this.subJsonExt.rules.unshift({ protocol: "dns", action: "hijack-dns" })
+          if (!this.rules.some((r: any) => r?.protocol === 'dns' && r?.action === 'hijack-dns')) {
+            this.subJsonExt.rules.unshift({ protocol: "dns", action: "hijack-dns" })
+          }
         } else {
+          if (this.dnsTags.includes(this.subJsonExt.default_domain_resolver)) delete this.subJsonExt.default_domain_resolver
           delete this.subJsonExt.dns
-          const rules = this.subJsonExt?.rules?.filter((r:any) => r.protocol != "dns") ?? []
-          if (rules.length >= 0) this.subJsonExt.rules = rules
-          if (this.rules.length == 0) delete this.subJsonExt.rules
+          const rules = this.rules?.filter((r:any) => r?.protocol !== 'dns' || r?.action !== 'hijack-dns') ?? []
+          if (rules.length) this.subJsonExt.rules = rules
+          else delete this.subJsonExt.rules
         }
       }
     },
     enableInb: {
-      get() :boolean { return this.subJsonExt?.inbounds != undefined },
-      set(v:boolean) { v ? this.subJsonExt.inbounds = this.defaultInb.slice() : delete this.subJsonExt.inbounds }
+      get() :boolean { return Array.isArray(this.subJsonExt.inbounds) && this.subJsonExt.inbounds.length > 0 },
+      set(v:boolean) { v ? this.subJsonExt.inbounds = JSON.parse(JSON.stringify(this.defaultInb)) : delete this.subJsonExt.inbounds }
     },
     enableExp: {
       get() :boolean { return this.subJsonExt?.experimental != undefined },
-      set(v:boolean) { v ? this.subJsonExt.experimental = this.defaultExp : delete this.subJsonExt.experimental }
+      set(v:boolean) { v ? this.subJsonExt.experimental = JSON.parse(JSON.stringify(this.defaultExp)) : delete this.subJsonExt.experimental }
     },
     dns():any { return this.subJsonExt?.dns?? undefined },
+    dnsServers(): any[] { return Array.isArray(this.dns?.servers) ? this.dns.servers : [] },
     proxyDns: {
-      get() :any { return this.dns?.servers?.findLast((d:any) => d.tag == "proxy-dns")?? {} },
-      set(v:any) { 
-        let sIndex = this.dns.servers.findIndex((d:any) => d.tag == "proxy-dns")
-        if (sIndex === -1 || sIndex == undefined) {
-          this.dns.servers.push({ ...this.defaultDns.servers[0], ...v })
-        } else {
-          this.dns.servers[sIndex] = { ...this.defaultDns.servers[0], ...v }
-        }
-      }
+      get(): any { return this.dnsServers.find((d: any) => d?.tag === 'proxy-dns') ?? {} },
+      set(value: any) { this.setDnsServer('proxy-dns', value) },
     },
     directDns: {
-      get() :any { return this.dns?.servers?.findLast((d:any) => d.tag == "direct-dns")?? {} },
-      set(v:any) {
-        const sIndex = this.dns.servers.findIndex((d:any) => d.tag == "direct-dns")
-        if (sIndex === -1 || sIndex == undefined) {
-          this.dns.servers.push({ ...this.defaultDns.servers[1], ...v })
-        } else {
-          this.dns.servers[sIndex] = { ...this.defaultDns.servers[1], ...v }
-        }
-      },
+      get(): any { return this.dnsServers.find((d: any) => d?.tag === 'direct-dns') ?? {} },
+      set(value: any) { this.setDnsServer('direct-dns', value) },
     },
-    dnsTags() { return this.dns?.servers?.map((d:any) => d.tag) ?? [] },
-    final: {
-      get() :string { return this.dns.final?? "" },
-      set(v:string) { this.dns.final = v.length>0 ? v : undefined }
-    },
+    dnsTags(): string[] { return this.dnsServers.map(d => d?.tag).filter(Boolean) },
     dnsToDirect: {
       get() :string[] {
-        const ruleIndex = this.dns?.rules?.findIndex((r:any) => r.server == "direct-dns" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? this.dns.rules[ruleIndex].rule_set : []
+        const ruleIndex = this.dns?.rules?.findIndex?.((r:any) => r?.server === 'direct-dns' && Object.hasOwn(r,'rule_set'))
+        return ruleIndex >= 0 ? ruleTags(this.dns.rules[ruleIndex]) : []
       },
       set(v:string[]) {
-        const ruleIndex = this.dns?.rules?.findIndex((r:any) => r.server == "direct-dns" && Object.hasOwn(r,'rule_set'))
+        const ruleIndex = this.dns?.rules?.findIndex?.((r:any) => r?.server === 'direct-dns' && Object.hasOwn(r,'rule_set'))
         if (v.length>0) {
           if (ruleIndex >= 0){
             this.dns.rules[ruleIndex].rule_set = v
           } else {
-            if (this.dns.rules == undefined) this.dns.rules = []
+            if (!Array.isArray(this.dns.rules)) this.dns.rules = []
             this.dns.rules.push({ rule_set: v, action: "route", server: "direct-dns" })
           }
         } else {
@@ -454,19 +493,26 @@ export default {
         this.updateRuleSets()
       }
     },
-    inbounds():any[] { return this.subJsonExt?.inbounds?? undefined },
-    platformProxy: {
-      get() :boolean { return this.inbounds[0]?.platform != undefined },
-      set(v:boolean) { this.subJsonExt.inbounds[0].platform = v ? this.defaultInb[0].platform : undefined }
+    tunInbound(): any {
+      return this.enableInb ? this.subJsonExt.inbounds.find((inbound: any) => inbound?.type === 'tun') : undefined
     },
-    rules():any { return this.subJsonExt?.rules?? undefined },
+    platformProxy: {
+      get(): boolean { return this.tunInbound?.platform?.http_proxy?.enabled === true },
+      set(enabled: boolean) {
+        if (!this.tunInbound) return
+        const platform = this.tunInbound.platform ??= {}
+        const proxy = platform.http_proxy ??= { ...this.defaultInb[0].platform?.http_proxy }
+        proxy.enabled = enabled
+      },
+    },
+    rules(): any { return Array.isArray(this.subJsonExt.rules) ? this.subJsonExt.rules : undefined },
     ruleToDirect: {
       get() :string[] {
-        const ruleIndex = this.rules?.findIndex((r:any) => r.outbound == "direct" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? this.rules[ruleIndex].rule_set : []
+        const ruleIndex = this.rules?.findIndex((r:any) => r?.outbound == "direct" && Object.hasOwn(r,'rule_set'))
+        return ruleIndex >= 0 ? ruleTags(this.rules[ruleIndex]) : []
       },
       set(v:string[]) {
-        const ruleIndex = this.rules?.findIndex((r:any) => r.outbound == "direct" && Object.hasOwn(r,'rule_set'))
+        const ruleIndex = this.rules?.findIndex((r:any) => r?.outbound == "direct" && Object.hasOwn(r,'rule_set'))
         if (v.length>0) {
           if (ruleIndex >= 0){
             this.rules[ruleIndex].rule_set = v
@@ -482,11 +528,11 @@ export default {
     },
     ruleToBlock: {
       get() :string[] {
-        const ruleIndex = this.rules?.findIndex((r:any) => r.action == "reject" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? this.rules[ruleIndex].rule_set : []
+        const ruleIndex = this.rules?.findIndex((r:any) => r?.action == "reject" && Object.hasOwn(r,'rule_set'))
+        return ruleIndex >= 0 ? ruleTags(this.rules[ruleIndex]) : []
       },
       set(v:string[]) {
-        const ruleIndex = this.rules?.findIndex((r:any) => r.action == "reject" && Object.hasOwn(r,'rule_set'))
+        const ruleIndex = this.rules?.findIndex((r:any) => r?.action == "reject" && Object.hasOwn(r,'rule_set'))
         if (v.length>0) {
           if (ruleIndex >= 0){
             this.rules[ruleIndex].rule_set = v
@@ -515,16 +561,26 @@ export default {
         this.subJsonExt = <any>{}
       }
     },
-    updateRuleSets(){
-      let tags = <string[]>[]
-      if (this.dns?.rules?.length>0) this.dns.rules.forEach((r:any) => { if (r.rule_set) tags.push(...r.rule_set) })
-      if (this.rules?.length>0) this.rules.forEach((r:any) => { if (r.rule_set) tags.push(...r.rule_set) })
-      if (tags.length>0){
-        this.subJsonExt.rule_set = this.geo.filter((g:any) => tags.includes(g.tag))
-      } else {
-        delete this.subJsonExt.rule_set
-      }
-      if (this.rules?.length == 0) delete this.subJsonExt.rules
+    setDnsServer(tag: string, value: Record<string, unknown>) {
+      if (!this.dns) return
+      if (!Array.isArray(this.dns.servers)) this.dns.servers = []
+      const index = this.dns.servers.findIndex((server: any) => server?.tag === tag)
+      const server = { ...value, tag }
+      if (index < 0) this.dns.servers.push(server)
+      else this.dns.servers[index] = server
+    },
+    updateRuleSets() {
+      const dnsRules = Array.isArray(this.dns?.rules) ? this.dns.rules : []
+      const tags = new Set([...dnsRules, ...(this.rules ?? [])].flatMap(ruleTags))
+      const existing: any[] = Array.isArray(this.subJsonExt.rule_set) ? this.subJsonExt.rule_set : []
+      // Only remove unused definitions that exactly match a built-in preset.
+      const kept = existing.filter(entry => tags.has(entry?.tag) ||
+        !this.geo.some(preset => JSON.stringify(preset) === JSON.stringify(entry)))
+      const known = new Set(kept.map(entry => entry?.tag))
+      const added = this.geo.filter(preset => tags.has(preset.tag) && !known.has(preset.tag))
+      if (kept.length || added.length) this.subJsonExt.rule_set = [...kept, ...added]
+      else delete this.subJsonExt.rule_set
+      if (this.rules?.length === 0) delete this.subJsonExt.rules
     },
     openEditor() {
       this.enableEditor = true
@@ -544,13 +600,20 @@ export default {
       this.enableEditor = false
     }
   },
-  mounted(){
-    this.loadData()
-  },
-  watch:{
+  watch: {
+    settings: {
+      immediate: true,
+      handler() {
+        this.originalText = this.settings?.subJsonExt ?? ''
+        this.loadData()
+        this.originalJSON = JSON.stringify(this.subJsonExt)
+      },
+    },
     subJsonExt:{
       handler(v) {
-        this.$props.settings.subJsonExt = Object.keys(v).length>0 ? JSON.stringify(v, null, 2) : ""
+        this.$props.settings.subJsonExt = JSON.stringify(v) === this.originalJSON
+          ? this.originalText
+          : Object.keys(v).length > 0 ? JSON.stringify(v, null, 2) : ''
       },
       deep: true
     },

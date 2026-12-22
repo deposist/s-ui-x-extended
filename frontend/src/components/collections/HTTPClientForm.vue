@@ -6,6 +6,7 @@
   <CollectionFields v-if="data.version === 3" :data="data" :fields="[{ key: 'initial_packet_size', kind: 'number', max: 65527 }, { key: 'disable_path_mtu_discovery', kind: 'boolean' }]" />
   <v-divider class="my-4" />
   <h3>{{ $t('objects.headers') }}</h3>
+  <p class="text-body-2 text-medium-emphasis mb-3">{{ $t('collectionForms.hint.headers') }}</p>
   <v-row v-for="(header, index) in headers" :key="index">
     <v-col cols="12" sm="5"><v-text-field v-model="header.name" :label="$t('objects.key')" :rules="[headerName]" @update:model-value="saveHeaders" /></v-col>
     <v-col cols="10" sm="6"><v-text-field v-model="header.value" :label="$t('objects.value')" :rules="[headerValue]" @update:model-value="saveHeaders" /></v-col>
@@ -13,7 +14,7 @@
   </v-row>
   <v-btn prepend-icon="mdi-plus" @click="headers.push({ name: '', value: '' })">{{ $t('actions.add') }}</v-btn>
   <v-divider class="my-4" />
-  <v-switch :model-value="data.tls != null" :label="$t('objects.tls')" color="primary" @update:model-value="toggleTls" />
+  <v-switch :model-value="data.tls != null" :hint="$t('collectionForms.hint.tls')" persistent-hint :label="$t('objects.tls')" color="primary" @update:model-value="toggleTls" />
   <OutTLS v-if="data.tls != null" :outbound="data" />
   <Dial :dial="data" />
 </template>

@@ -96,7 +96,9 @@ interface CacheFile {
   // 1.14 renamed store_rdrc -> store_dns (full DNS cache). The migration
   // rewrites stored blobs; the editor reads/writes the new field.
   store_dns?: boolean
-  rdrc_timeout?: string
+  store_warp_config?: boolean
+  store_masque_config?: boolean
+  store_subscriptions?: boolean
 }
 
 interface Debug {

@@ -172,14 +172,6 @@
               :label="$t('singbox.storeRdrc')"
               hide-details></v-switch>
           </v-col>
-          <v-col cols="12" sm="6" md="3" lg="2" v-if="appConfig.experimental.cache_file?.store_dns">
-            <v-text-field
-              v-model="appConfig.experimental.cache_file.rdrc_timeout"
-              hide-details
-              placeholder="7d"
-              :label="$t('singbox.rdrcTimeout')">
-            </v-text-field>
-          </v-col>
         </v-row>
         <v-row>
           <v-col class="v-card-subtitle">{{ $t('singbox.debug') }}</v-col>

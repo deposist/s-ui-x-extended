@@ -2,17 +2,17 @@
   <v-select :model-value="data.type" :items="['acme', 'tailscale', 'cloudflare-origin-ca']" :label="$t('type')" :rules="[value => ['acme', 'tailscale', 'cloudflare-origin-ca'].includes(value) || $t('collectionForms.required')]" @update:model-value="changeType" />
   <template v-if="data.type === 'tailscale'">
     <v-alert type="info" variant="tonal" class="mb-4">{{ $t('collectionForms.tailscaleHint') }}</v-alert>
-    <v-combobox v-model="data.endpoint" :items="tailscaleTags" :label="$t('collectionForms.fields.endpoint')" :rules="[value => typeof value === 'string' && !!value.trim() || $t('collectionForms.required')]" />
+    <v-combobox v-model="data.endpoint" :hint="$t('collectionForms.hint.endpoint')" persistent-hint :items="tailscaleTags" :label="$t('collectionForms.fields.endpoint')" :rules="[value => typeof value === 'string' && !!value.trim() || $t('collectionForms.required')]" />
   </template>
   <template v-else>
   <template v-if="data.type === 'acme'">
   <v-alert type="info" variant="tonal" class="mb-4">{{ $t('collectionForms.certificateHint') }}</v-alert>
   <CollectionFields :data="data" :fields="fields" />
-  <v-switch :model-value="data.external_account != null" :label="$t('collectionForms.externalAccount')" color="primary" @update:model-value="toggle('external_account', $event)" />
+  <v-switch :model-value="data.external_account != null" :hint="$t('collectionForms.hint.external_account')" persistent-hint :label="$t('collectionForms.externalAccount')" color="primary" @update:model-value="toggle('external_account', $event)" />
   <CollectionFields v-if="data.external_account" :data="data.external_account" :fields="[{ key: 'key_id', required: true }, { key: 'mac_key', kind: 'secret', required: true }]" />
-  <v-switch :model-value="data.dns01_challenge != null" :label="$t('collectionForms.dnsChallenge')" color="primary" @update:model-value="toggle('dns01_challenge', $event)" />
+  <v-switch :model-value="data.dns01_challenge != null" :hint="$t('collectionForms.hint.dns_challenge')" persistent-hint :label="$t('collectionForms.dnsChallenge')" color="primary" @update:model-value="toggle('dns01_challenge', $event)" />
   <template v-if="data.dns01_challenge">
-    <v-select :model-value="data.dns01_challenge.provider" :items="['alidns', 'cloudflare', 'acmedns']" :label="$t('collectionForms.fields.provider')" :rules="[value => !!value || $t('collectionForms.required')]" @update:model-value="changeDns" />
+    <v-select :model-value="data.dns01_challenge.provider" :hint="$t('collectionForms.hint.dns_provider')" persistent-hint :items="['alidns', 'cloudflare', 'acmedns']" :label="$t('collectionForms.fields.provider')" :rules="[value => !!value || $t('collectionForms.required')]" @update:model-value="changeDns" />
     <CollectionFields :data="data.dns01_challenge" :fields="dnsCommon" />
     <CollectionFields :data="data.dns01_challenge" :fields="dnsFields[data.dns01_challenge.provider] ?? []" />
   </template>
@@ -22,8 +22,8 @@
     <CollectionFields :data="data" :fields="originFields" />
     <v-input :model-value="data.api_token || data.origin_ca_key" :rules="[value => !!value || $t('collectionForms.originCredentials')]" />
   </template>
-  <v-select :model-value="httpMode" :items="[{ title: $t('collectionForms.defaultClient'), value: 'default' }, { title: $t('collectionForms.sharedClient'), value: 'shared' }, { title: $t('collectionForms.inlineClient'), value: 'inline' }]" :label="$t('basic.collections.httpClients')" @update:model-value="changeHttp" />
-  <v-combobox v-if="httpMode === 'shared'" v-model="data.http_client" :items="httpTags" :label="$t('objects.tag')" :rules="[value => typeof value === 'string' && !!value.trim() || $t('collectionForms.required')]" />
+  <v-select :model-value="httpMode" :hint="$t('collectionForms.hint.http_client')" persistent-hint :items="[{ title: $t('collectionForms.defaultClient'), value: 'default' }, { title: $t('collectionForms.sharedClient'), value: 'shared' }, { title: $t('collectionForms.inlineClient'), value: 'inline' }]" :label="$t('basic.collections.httpClients')" @update:model-value="changeHttp" />
+  <v-combobox v-if="httpMode === 'shared'" v-model="data.http_client" :hint="$t('collectionForms.hint.http_client')" persistent-hint :items="httpTags" :label="$t('objects.tag')" :rules="[value => typeof value === 'string' && !!value.trim() || $t('collectionForms.required')]" />
   <HTTPClientForm v-if="httpMode === 'inline'" :data="data.http_client" />
   </template>
 </template>

@@ -3,7 +3,7 @@
     <v-col cols="12" sm="6" md="4">
       <v-select
         v-model="mode"
-        hide-details
+        :hint="$t('dial.hint.resolver')" persistent-hint
         :label="label || $t('dial.domainResolver')"
         :items="modes">
       </v-select>
@@ -12,7 +12,7 @@
       <v-col cols="12" sm="6" md="4" v-if="dnsTags.length > 0">
         <v-select
           v-model="tagValue"
-          hide-details
+          :hint="$t('types.dnsRule.hint.server')" persistent-hint
           :label="$t('dns.server')"
           :items="dnsTags">
         </v-select>
@@ -27,7 +27,7 @@
       <v-col cols="12" sm="6" md="4">
         <v-combobox
           v-model="advanced.server"
-          hide-details
+          :hint="$t('types.dnsRule.hint.server')" persistent-hint
           :label="$t('dns.server')"
           :items="dnsTags">
         </v-combobox>
@@ -35,7 +35,7 @@
       <v-col cols="12" sm="6" md="4">
         <v-select
           v-model="advanced.strategy"
-          hide-details
+          :hint="$t('types.dnsRule.hint.strategy')" persistent-hint
           clearable
           @click:clear="delete advanced.strategy"
           :label="$t('rule.strategy')"
@@ -43,21 +43,21 @@
         </v-select>
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-switch v-model="advanced.disable_cache" color="primary" :label="$t('dns.disableCache')" hide-details></v-switch>
+        <v-switch v-model="advanced.disable_cache" color="primary" :label="$t('dns.disableCache')" :hint="$t('types.dnsRule.hint.disable_cache')" persistent-hint></v-switch>
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
           v-model.number="rewriteTtl"
           type="number"
           min="0"
-          hide-details
+          :hint="$t('types.dnsRule.hint.rewrite_ttl')" persistent-hint
           :label="$t('singbox.rewriteTtl')">
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
           v-model="advanced.client_subnet"
-          hide-details
+          :hint="$t('types.dnsRule.hint.client_subnet')" persistent-hint
           clearable
           @click:clear="delete advanced.client_subnet"
           :label="$t('dns.rule.action.clientSubnet')">

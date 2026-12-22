@@ -3,7 +3,7 @@
     <v-card :title="title">
       <v-card-text>
         <v-form v-if="modal.visible" ref="form" @submit.prevent="saveModal">
-          <v-text-field v-model="modal.data.tag" :label="$t('objects.tag')" :rules="[tagRule]" autofocus />
+          <v-text-field v-model="modal.data.tag" :hint="$t('collectionForms.hint.tag')" persistent-hint :label="$t('objects.tag')" :rules="[tagRule]" autofocus />
           <CertificateProviderForm v-if="kind === 'certificate'" :data="modal.data" />
           <HTTPClientForm v-else-if="kind === 'http'" :data="modal.data" />
           <NetworkNamespaceForm v-else :data="modal.data" />

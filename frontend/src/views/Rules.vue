@@ -307,7 +307,9 @@
 
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
-import { computed, ref, onBeforeMount, watch } from 'vue'
+import { computed, ref, onBeforeMount, nextTick, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { focusSetting } from './settingsGuide'
 import RuleVue from '@/layouts/modals/Rule.vue'
 import RulesetVue from '@/layouts/modals/Ruleset.vue'
 import RulesetImport from '@/layouts/modals/RulesetImport.vue'
@@ -341,6 +343,7 @@ const loading = ref(false)
 const actionMenu = ref(false)
 const search = ref('')
 const regionalPresetDrawer = ref(false)
+const routeInfo = useRoute()
 // Edit a LOCAL clone of the store config. A background reload (data.ts setNewData
 // replaces Data().config wholesale, driven by the 10s poll / WS events) must not wipe
 // unsaved edits, so the form binds to this clone instead of the live store object.
@@ -363,6 +366,10 @@ onBeforeMount(() => {
   const finishLoading = () => {
     resyncFromStore()
     loading.value = false
+    if (routeInfo.query.preset === 'regional') void nextTick(() => {
+      regionalPresetDrawer.value = true
+      void focusSetting('ruleSetDownloadMode')
+    })
   }
   if (Data().lastLoad == 0) watch(() => Data().lastLoad, finishLoading, { once: true })
   else finishLoading()

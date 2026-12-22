@@ -82,7 +82,7 @@ This comprehensive guide details the architecture, parameters, and operational l
 25. [Detailed DNS Settings Configuration Procedures](#25-detailed-dns-settings-configuration-procedures)
     * [Setting Up DNS Resolvers](#setting-up-dns-resolvers)
     * [Setting Up DNS Routing Rules](#setting-up-dns-routing-rules)
-26. [Detailed Settings Configuration Procedures](#26-detailed-settings-configuration-procedures)
+26. [Where to change panel settings](#26-where-to-change-panel-settings)
     * [Web Administration Panel Setup](#web-administration-panel-setup)
     * [Subscription Setup](#subscription-setup)
     * [Database Backups](#database-backups)
@@ -612,13 +612,13 @@ Each subscription URL contains a client secret. Keep `subSecretRequired` enabled
 The server can return links, sing-box JSON or Clash YAML. See [subscription formats and reverse proxy paths](../README.md#subscription-formats). Responses use `Cache-Control: no-store` and support gzip compression. Use HTTPS for transport encryption.
 
 ### Client IP Monitoring
-*   IP Hashing with private salts prevents raw IP database logs.
+By default, the panel stores salted hashes of client IPs. You can enable full addresses under **Settings → Security**. Turning the option off leaves existing records in the history until cleanup. IP history and the activity log have separate retention periods. Set either period to `0` to turn off automatic cleanup for that log.
+
 *   `Enforce` mode restricts devices beyond limits from opening new connections without tearing down existing sessions.
 
 ### Panel Updates and Database Backups
 *   **Backups:** Database exports are streamed directly from SQLite on the disk to save host memory.
-*   **Updates:** Checks file integrity using SHA-256 signatures, runs diagnostic starts in temporary directories, and rolls back binary installations automatically on failure.
-*   **Updates:** Checks file integrity using SHA-256 signatures, runs diagnostic starts in temporary directories, and rolls back binary installations automatically on failure.
+*   The panel checks the SHA-256 checksum and tests the new version before installation. If the update fails, it restores the previous executable.
 *   **Configuration migration:** on the first start of a new release the saved configuration is converted to the new core schema in a single transaction: DNS rules with address filters become an `evaluate` + `match_response` pair, a legacy OpenVPN outbound becomes an endpoint, and inline ACME becomes a certificate provider. Nothing to do by hand; when a conversion is impossible the panel reports the path and the reason and leaves the old records untouched.
 *   **Before upgrading:** download a database backup (the DB export button) — that is what a rollback needs.
 *   **Rolling back:** stop the service, restore the previous database file from the backup, then restore the previous binary. Restoring only the binary is not supported: the schema migration is one-way.
@@ -1098,19 +1098,21 @@ DNS Resolvers convert hostnames into IP targets.
 
 ---
 
-## 26. Detailed Settings Configuration Procedures
+## 26. Where to change panel settings
 
-Settings configure panel-wide defaults.
+Open **Settings** and select the magnifying glass. Search by name, description or key. Try “IP history” or `webPort`. Select a result to go to the field. If you need to enable a feature first, the panel takes you to its switch.
 
-### Web Administration Panel Setup
-1.  `webListen`: Input panel access bind IP. For security, binding to `127.0.0.1` and deploying Nginx as an SSL reverse proxy is recommended.
-2.  `webPort`: Input panel port (defaults to `2095`).
-3.  `webPath`: Input secret url path prefix (e.g., `/secret-admin-sui/`) to hide the login portal from bots.
+On a phone, you can also select a section above **Save**. Select the ⓘ icon beside a field or focus it with Tab to read the explanation.
 
-### Subscription Setup
-1.  `subSecretRequired`: Enforce unique client token secrets inside proxy links.
-2.  `subRateLimitPerIP`: Input maximum subscription requests per client IP per minute to protect system resources.
+| Task | Where to make the change |
+| --- | --- |
+| Limit panel access | Under **Interface**, set the address and port. Use `127.0.0.1` to accept connections only from the server itself. A blank address listens on all interfaces. The panel and subscription server need different ports if they share an address. |
+| Set up HTTPS | Under **Interface**, enter the paths to the PEM certificate and its matching private key. The subscription server has a separate pair under **Subscription**. Restart the panel after replacing the files. |
+| Protect sign-in | Under **Security**, enable HTTPS-only cookies once you have verified HTTPS sign-in. Strict SameSite may require a new sign-in when you follow a link from another site. |
+| Obtain an IP certificate | Under **Security**, enter the public IP and choose where to install the certificate. Route external TCP port 80 to the chosen challenge port. Once enabled, the panel checks every 12 hours whether issuance is due. Installing on the panel restarts it. Installing on a TLS profile affects all inbounds that use it. |
+| Edit client profiles | Under **JSON Subscription** or **Clash Subscription**, open the options menu. Clients receive the changes the next time they update their subscriptions. |
+| Limit subscription requests | Under **Subscription**, keep the secret requirement enabled. The per-minute limit applies to one IP, even when several clients share that address. |
+| Schedule backups | Under **Telegram**, enter the bot token and chat ID, choose a schedule and set a passphrase of at least 12 characters. Store it separately. To restore an older backup, use the passphrase you had when it was created. |
+| Manage refunds | Open **Payments** under **Paid Subscriptions**. The global policy controls whether a Telegram Stars refund reverses time and traffic benefits. Administrators choose separately for each manual refund. |
 
-### Database Backups
-1.  `DB Backup Schedule`: Configure backup cron parameters.
-2.  Input your Telegram bot API key and chat ID parameters to deliver encrypted backup files automatically.
+The panel defaults to port 2095 and `/app/`. Subscriptions default to port 2096 and `/sub/`. If you change the address, path or port, save the new URL, restart the panel and open that URL. Save core settings separately on the **Basics** tab.

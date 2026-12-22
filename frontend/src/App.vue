@@ -32,6 +32,17 @@ document.title = "S-UI-X Extended " + document.location.hostname
   direction: ltr;
 }
 
+/* In dark palettes the default switch colors can match the card background. */
+.v-selection-control:not(.v-selection-control--dirty, .v-selection-control--error) .v-switch__track {
+  background-color: rgb(var(--v-theme-on-surface));
+  opacity: 0.42;
+}
+
+.v-selection-control:not(.v-selection-control--dirty, .v-selection-control--error) .v-switch__thumb {
+  background-color: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-surface));
+}
+
 /* (i) tooltips: guarantee readable contrast in every theme. The nexus dark theme
    sets surface-variant but no on-surface-variant, so Vuetify's auto-derived
    tooltip text was too muted to read (reported on the Telegram/Settings hints).

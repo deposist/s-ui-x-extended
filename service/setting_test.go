@@ -1011,3 +1011,120 @@ func TestGetInstallSaltReturnsErrorWhenDBClosed(t *testing.T) {
 		t.Fatal("expected error when database is closed")
 	}
 }
+
+func TestPanelSettingInputBounds(t *testing.T) {
+	s := &SettingService{}
+	for _, tc := range []struct {
+		key     string
+		valid   []string
+		invalid []string
+	}{
+		{"trafficAge", []string{"1", "106751"}, []string{"-1", "0", "106752", "1.5", ""}},
+		{"auditRetentionDays", []string{"0", "30"}, []string{"-1", "106752", "forever"}},
+		{"ipHistoryRetentionDays", []string{"0", "106751"}, []string{"-1", "106752", " "}},
+		{"sessionMaxAge", []string{"0", "35791394"}, []string{"-1", "35791395", ""}},
+		{"subUpdates", []string{"0", "12"}, []string{"-1", "1.2", ""}},
+		{"ipShowRaw", []string{"true", "false"}, []string{"hidden", ""}},
+		{"subSecretRequired", []string{"true", "false"}, []string{"off", ""}},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			for _, v := range tc.valid {
+				if err := s.validateAll(map[string]string{tc.key: v}); err != nil {
+					t.Errorf("rejected %q: %v", v, err)
+				}
+			}
+			for _, v := range tc.invalid {
+				if err := s.validateAll(map[string]string{tc.key: v}); err == nil {
+					t.Errorf("accepted %q", v)
+				}
+			}
+		})
+	}
+}
+
+func TestPaidSubExternalURLTemplate(t *testing.T) {
+	for _, value := range []string{
+		"", "https://checkout.example/pay",
+		"https://checkout.example/{clientId}/{orderId}?plan={tariffId}&amount={amount}&currency={currency}&ref={key}",
+	} {
+		if err := validatePaidSubExternalURLTemplate(value); err != nil {
+			t.Errorf("rejected template %q: %v", value, err)
+		}
+	}
+	for _, value := range []string{
+		"https://{clientId}.example/pay", "https://checkout.example:{amount}/pay",
+		"https://checkout.example/pay?bad={unknown}", "https://checkout.example/{orderId",
+		"https://checkout.example/{key}#fragment", "https://127.0.0.1/pay/{amount}",
+		"https://checkout.example/pay?order={orderId}%0d%0a", "https://user@checkout.example/pay",
+	} {
+		if err := validatePaidSubExternalURLTemplate(value); err == nil {
+			t.Errorf("accepted invalid template %q", value)
+		}
+	}
+}
+
+func TestSubscriptionTemplatesStayValidOnPartialSave(t *testing.T) {
+	settings := initSettingTestDB(t)
+	save := func(values map[string]string) error {
+		payload, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return database.GetDB().Transaction(func(tx *gorm.DB) error {
+			return settings.Save(tx, payload)
+		})
+	}
+	valid := map[string]string{
+		"subJsonExt":  "{\n  \"dns\": {\"servers\": []}\n}",
+		"subClashExt": "# Keep this comment\nmode: rule\ndns:\n  enable: true\n",
+	}
+	if err := save(valid); err != nil {
+		t.Fatalf("save valid templates: %v", err)
+	}
+	for key, invalid := range map[string][]string{
+		"subJsonExt":  {"{", "null", "[]", "true", "{} {}", "  "},
+		"subClashExt": {"rules: [", "null", "[]", "true", "mode: rule\n---\nmode: global", "# comment only", "  "},
+	} {
+		for _, value := range invalid {
+			if err := save(map[string]string{key: value, "subTitle": "invalid update"}); err == nil {
+				t.Errorf("%s accepted %q", key, value)
+			}
+		}
+		saved, err := settings.getString(key)
+		if err != nil || saved != valid[key] {
+			t.Errorf("%s did not preserve the saved template: %v", key, err)
+		}
+	}
+	if title, err := settings.GetSubTitle(); err != nil || title != "" {
+		t.Errorf("failed edit changed subscription title: %q, %v", title, err)
+	}
+	if err := save(map[string]string{"subJsonExt": "", "subClashExt": ""}); err != nil {
+		t.Fatalf("clear custom templates: %v", err)
+	}
+}
+
+func TestPanelBaseURLs(t *testing.T) {
+	s := &SettingService{}
+	for _, key := range []string{"webURI", "subURI", "subJsonURI", "subClashURI"} {
+		for _, value := range []string{"", "https://panel.example/edge/", "http://example.org:8080"} {
+			if err := s.validateAll(map[string]string{key: value}); err != nil {
+				t.Errorf("%s rejected %q: %v", key, value, err)
+			}
+		}
+		for _, value := range []string{"example.org", "ftp://example.org/", "https://:80/", "https://example.org:70000/", "https://user@example.org/", "https://example.org/?client=", "https://example.org/#test", "https://example.org/%0a"} {
+			if err := s.validateAll(map[string]string{key: value}); err == nil {
+				t.Errorf("%s accepted %q", key, value)
+			}
+		}
+	}
+	for _, key := range []string{"webURI", "subURI"} {
+		for _, value := range []string{"http://127.0.0.1:2095/app/", "https://[::1]:9443/path/"} {
+			if err := s.validateAll(map[string]string{key: value}); err != nil {
+				t.Errorf("%s rejected a local server: %v", key, err)
+			}
+		}
+	}
+	if err := s.validateAll(map[string]string{"subSupportUrl": "https://example.org/help?lang=ru"}); err != nil {
+		t.Errorf("a support link can contain a query: %v", err)
+	}
+}

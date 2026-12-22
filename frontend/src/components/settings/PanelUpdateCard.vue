@@ -12,7 +12,7 @@
 
     <div class="panel-update__row">
       <v-btn-toggle
-        v-model="channel"
+        v-model="channel" data-setting="updateChannel"
         color="primary"
         density="comfortable"
         divided
@@ -34,6 +34,7 @@
       </v-btn>
     </div>
 
+    <p class="panel-update__desc">{{ $t('update.channelHint') }}</p>
     <div class="panel-update__versions">
       <span>{{ $t('update.current') }}: <strong>{{ status?.current || 'N/A' }}</strong></span>
       <v-icon icon="mdi-arrow-right" size="small" />
@@ -159,6 +160,7 @@
             autocomplete="current-password"
             density="comfortable"
             :label="$t('update.password')"
+            :hint="$t('update.passwordHint')" persistent-hint
             type="password"
             variant="outlined"
           />
