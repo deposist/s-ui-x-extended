@@ -46,10 +46,6 @@ export const vlessInboundFieldHintKeys: Record<string, string> = {
   tcp_keep_alive: 'types.vless.hint.tcp_keep_alive',
   tcp_keep_alive_interval: 'types.vless.hint.tcp_keep_alive_interval',
   decryption: 'types.vless.hint.decryption',
-  proxy_protocol: 'types.vless.hint.proxy_protocol',
-  proxy_protocol_accept_no_header: 'types.vless.hint.proxy_protocol_accept_no_header',
-  domain_strategy: 'types.vless.hint.domain_strategy',
-  udp_disable_domain_unmapping: 'types.vless.hint.udp_disable_domain_unmapping',
   transport_enable: 'types.vless.hint.transport_enable',
   transport_type: 'types.vless.hint.transport_type',
   users: 'types.vless.hint.users',
@@ -107,10 +103,6 @@ export const commonInboundFieldHintKeys: Record<string, string> = {
   tcp_keep_alive: 'types.inbound.hint.tcp_keep_alive',
   tcp_keep_alive_interval: 'types.inbound.hint.tcp_keep_alive_interval',
   network: 'types.inbound.hint.network',
-  proxy_protocol: 'types.inbound.hint.proxy_protocol',
-  proxy_protocol_accept_no_header: 'types.inbound.hint.proxy_protocol_accept_no_header',
-  domain_strategy: 'types.inbound.hint.domain_strategy',
-  udp_disable_domain_unmapping: 'types.inbound.hint.udp_disable_domain_unmapping',
   transport_enable: 'types.inbound.hint.transport_enable',
   transport_type: 'types.inbound.hint.transport_type',
   users: 'types.inbound.hint.users',
@@ -528,7 +520,7 @@ export function applyServiceRecommendedValues(service: Record<string, any>): voi
 }
 
 export const serviceRecommendationSpecs: RecommendationSpec<Record<string, unknown>>[] = [
-  { id: 'service-listen-any', label: 'Listen on all interfaces', description: 'Use :: for dual-stack listen when this service has Listen settings.', path: 'listen', value: '::', when: (ctx) => ![SrvTypes.OOMKiller, SrvTypes.Profiler].includes(ctx.type as any) && (ctx.model as any)?.listen_port != null },
+  { id: 'service-listen-any', label: 'Listen on all interfaces', description: 'Use :: for dual-stack listen when this service has Listen settings.', path: 'listen', value: '::', when: (ctx) => ![SrvTypes.OOMKiller, SrvTypes.Profiler, SrvTypes.API, SrvTypes.USBIPServer].includes(ctx.type as any) && (ctx.model as any)?.listen_port != null },
 ]
 
 export const commonEndpointFieldHintKeys: Record<string, string> = {
@@ -541,7 +533,6 @@ export const commonEndpointFieldHintKeys: Record<string, string> = {
   public_key: 'types.endpoint.hint.public_key',
   peers: 'types.endpoint.hint.peers',
   system: 'types.endpoint.hint.system',
-  domain_strategy: 'types.endpoint.hint.domain_strategy',
   connect_timeout: 'types.endpoint.hint.connect_timeout',
   vpn_user: 'types.endpoint.hint.vpn_user',
   vpn_inbounds: 'types.endpoint.hint.vpn_inbounds',
@@ -756,7 +747,6 @@ export const dnsRuleFieldHintKeys: Record<string, string> = {
   mode: 'types.dnsRule.hint.mode',
   invert: 'types.dnsRule.hint.invert',
   server: 'types.dnsRule.hint.server',
-  strategy: 'types.dnsRule.hint.strategy',
   disable_cache: 'types.dnsRule.hint.disable_cache',
   rewrite_ttl: 'types.dnsRule.hint.rewrite_ttl',
   client_subnet: 'types.dnsRule.hint.client_subnet',
@@ -784,7 +774,7 @@ export function hasDnsRuleRecommendedPreset(): boolean {
 export function applyDnsRuleRecommendedValues(rule: Record<string, any>): void {
   const target = rule as Record<string, any>
   if (target.type === 'logical') target.mode = target.mode || 'or'
-  if (target.action === 'route') target.strategy = target.strategy || 'prefer_ipv4'
+  if (['route', 'evaluate'].includes(target.action)) target.timeout ||= '5s'
 }
 
 export const routeRuleFieldHintKeys: Record<string, string> = {

@@ -3,6 +3,7 @@
 </template>
 
 <script lang="ts">
+import { fieldText } from './coreOptions/helpText'
 import SettingInfo from '@/components/SettingInfo.vue'
 
 export default {
@@ -13,9 +14,11 @@ export default {
   computed: {
     text(): string {
       const hintKey = (this.$props.fieldHints as Record<string, string>)[this.$props.field]
-      if (!hintKey) return ''
-      const translated = this.$t(hintKey)
-      return translated === hintKey ? '' : translated
+      if (hintKey) {
+        const translated = this.$t(hintKey)
+        if (translated && translated !== hintKey) return translated
+      }
+      return fieldText(this.field, this.field, this.$i18n?.locale ?? 'en').hint
     },
   },
   components: { SettingInfo },

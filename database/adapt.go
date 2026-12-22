@@ -39,10 +39,42 @@ func AdaptToCurrentVersion() error {
 	if err := migrateutil.MigrateLegacyInboundRuleActionFields(db); err != nil {
 		return err
 	}
+	if err := migrateutil.MigrateCoreOptions(db); err != nil {
+		return err
+	}
+	if err := migrateutil.MigrateProfilerListeners(db); err != nil {
+		return err
+	}
+	if err := archiveRemovedServices(db); err != nil {
+		return err
+	}
 	if err := bumpVersionSetting(db); err != nil {
 		return err
 	}
 	return nil
+}
+
+// Archived options can contain credentials. Keep them inside the original
+// database, outside the active services, API responses and generated configs.
+func archiveRemovedServices(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		removedTypes := []string{"ccm", "ocm", "admin-panel"}
+		retired := tx.Model(&model.Service{}).Where("type IN ?", removedTypes)
+		var count int64
+		if err := retired.Count(&count).Error; err != nil || count == 0 {
+			return err
+		}
+		if err := tx.Exec(`CREATE TABLE IF NOT EXISTS retired_services (
+			id INTEGER, type TEXT, tag TEXT, tls_id INTEGER, options BLOB
+		)`).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`INSERT INTO retired_services (id, type, tag, tls_id, options)
+			SELECT id, type, tag, tls_id, options FROM services WHERE type IN ?`, removedTypes).Error; err != nil {
+			return err
+		}
+		return retired.Delete(&model.Service{}).Error
+	})
 }
 
 // rehashLegacyPasswords scans the users table and rewrites any password field

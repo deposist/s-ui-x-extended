@@ -284,6 +284,9 @@
                       {{ $t('client.sudoku.generated') }}
                     </div>
                   </template>
+                  <v-text-field v-if="clientConfig[key].userkey != undefined"
+                    v-model="clientConfig[key].userkey" :label="$t('types.snell.userkey')"
+                    :hint="$t('types.snell.keyHint')" persistent-hint type="password" autocomplete="new-password" />
                   <v-text-field
                     v-if="clientConfig[key].secret != undefined"
                     label="Secret"

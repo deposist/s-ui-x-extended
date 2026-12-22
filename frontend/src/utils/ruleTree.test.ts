@@ -13,7 +13,7 @@ import {
   normalizeModalRule,
   rootNodePath,
 } from './ruleTree'
-import { actionKeys, isRouteActionKey, routeDefaultMatchKeys, routeDialerActionKeys } from '@/types/rules'
+import { actionKeys, isRouteActionKey, routeDefaultMatchKeys } from '@/types/rules'
 import { actionDnsRuleKeys, dnsDefaultMatchKeys } from '@/types/dns'
 import type { RuleConditionIssue } from './ruleValidation'
 
@@ -67,21 +67,11 @@ describe('exhaustive partitioning', () => {
     expect(dnsDefaultMatchKeys).not.toContain('invert')
   })
 
-  it('treats network_type as a match field unless the action is direct', () => {
-    // The one genuine collision in the fork's schema: network_type is both a
-    // DialerOptions field and a RawDefaultRule matcher. A flat lookup has to be
-    // wrong in one direction, so the partition is decided by the action.
+  it('keeps network conditions separate from route and resolve options', () => {
     expect(routeDefaultMatchKeys).toContain('network_type')
-    expect(routeDialerActionKeys).toContain('network_type')
-    expect(isRouteActionKey('network_type', 'route')).toBe(false)
-    expect(isRouteActionKey('network_type', 'direct')).toBe(true)
-  })
-
-  it('classifies direct-only dialer keys as actions only for direct', () => {
-    expect(isRouteActionKey('detour', 'direct')).toBe(true)
-    expect(isRouteActionKey('detour', 'route')).toBe(false)
-    // Shared with route-options, so it is an action regardless of the action.
-    expect(isRouteActionKey('fallback_delay', 'route')).toBe(true)
+    expect(isRouteActionKey('network_type')).toBe(false)
+    expect(isRouteActionKey('fallback_delay')).toBe(true)
+    expect(isRouteActionKey('disable_optimistic_cache')).toBe(true)
   })
 
   it('classifies DNS outbound as a match field, not an action', () => {
@@ -123,28 +113,12 @@ describe('default to logical conversion', () => {
     })
   })
 
-  it('preserves a direct action losslessly, including falsy own values', () => {
-    // Copying by own-property presence rather than truthiness is the point: a
-    // truthy filter would silently erase every one of these.
-    const node = {
-      action: 'direct',
-      detour: '',
-      tcp_fast_open: false,
-      routing_mark: 0,
-      domain: ['a.example'],
-      network_type: ['wifi'],
-    }
-
+  it('preserves explicit zero TTL and false on resolve when converting a condition', () => {
+    const node = { action: 'resolve', disable_cache: false, rewrite_ttl: 0, domain: ['a.example'], network_type: ['wifi'] }
     const converted = convertDefaultToLogical(node, routeDefaultMatchKeys)
-
-    expect(Object.prototype.hasOwnProperty.call(converted, 'detour')).toBe(true)
-    expect(converted.detour).toBe('')
-    expect(converted.tcp_fast_open).toBe(false)
-    expect(converted.routing_mark).toBe(0)
+    expect(converted.disable_cache).toBe(false)
+    expect(converted.rewrite_ttl).toBe(0)
     expect(converted.domain).toBeUndefined()
-    // network_type is in the match set, so a shape flip drops it. That is correct
-    // for every action except direct, where it is dialer configuration; the modal
-    // resolves that via isRouteActionKey before it ever reaches this helper.
     expect(converted.network_type).toBeUndefined()
   })
 

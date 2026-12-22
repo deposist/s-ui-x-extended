@@ -68,7 +68,7 @@ func TestRenderMatrixIncludesProviderAndEndpointTypes(t *testing.T) {
 			t.Fatalf("matrix does not include endpoint type %q", endpointType)
 		}
 	}
-	for _, serviceType := range []string{"resolved", "ssm-api", "derp", "ccm", "ocm", "oom-killer", "profiler"} {
+	for _, serviceType := range []string{"resolved", "ssm-api", "derp", "oom-killer", "profiler"} {
 		if !strings.Contains(matrix, "| "+serviceType+" |") {
 			t.Fatalf("matrix does not include service type %q", serviceType)
 		}

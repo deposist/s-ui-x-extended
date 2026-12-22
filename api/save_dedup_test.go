@@ -1,6 +1,9 @@
 package api
 
 import (
+	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -8,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deposist/s-ui-x-extended/core"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
+	"github.com/deposist/s-ui-x-extended/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -167,5 +172,52 @@ func TestSaveDedupAllowsDistinctCreates(t *testing.T) {
 	}
 	if a, b := countClients(t, "alpha"), countClients(t, "beta"); a != 1 || b != 1 {
 		t.Fatalf("distinct creates: alpha=%d beta=%d (want 1,1)", a, b)
+	}
+}
+
+func TestSaveReportsCommittedChangeOnCoreFailure(t *testing.T) {
+	initSessionTestDB(t)
+	instance := core.NewCore()
+	t.Cleanup(func() { _ = instance.Stop() })
+	api := NewApiService(WithRuntime(service.NewRuntime(instance)))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	payload := fmt.Sprintf(`{"type":"http","tag":"busy-%d","listen":"127.0.0.1","listen_port":%d}`, port, port)
+	for attempt := 0; attempt < 2; attempt++ {
+		form := url.Values{"object": {"inbounds"}, "action": {"new"}, "data": {payload}}
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/save", strings.NewReader(form.Encode()))
+		c.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		api.Save(c, "test")
+		var result struct {
+			Success bool `json:"success"`
+			Obj     struct {
+				ApplyFailed bool              `json:"coreApplyFailed"`
+				Inbounds    []json.RawMessage `json:"inbounds"`
+			} `json:"obj"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if !result.Success || (attempt == 0 && !result.Obj.ApplyFailed) || len(result.Obj.Inbounds) != 1 {
+			t.Fatalf("unexpected save result: %s", rec.Body.String())
+		}
+		if instance.IsRunning() {
+			t.Fatal("core reported running on a busy TCP port")
+		}
+	}
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := api.ConfigService.RestartCore(); err != nil {
+		t.Fatal(err)
+	}
+	if !instance.IsRunning() {
+		t.Fatal("core did not recover after releasing the port")
 	}
 }

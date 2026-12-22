@@ -16,6 +16,7 @@ func findRef(refs []TagReference, locator string) *TagReference {
 func TestScanConfigBlobForOutboundTagCoversAllReferenceSites(t *testing.T) {
 	blob := []byte(`{
 		"log": {"level": "info"},
+		"http_clients": [{"tag": "http", "detour": "proxy-a"}],
 		"dns": {"servers": [
 			{"tag": "dns-remote", "address": "1.1.1.1", "detour": "proxy-a"},
 			{"tag": "dns-local", "address": "local"}
@@ -28,7 +29,8 @@ func TestScanConfigBlobForOutboundTagCoversAllReferenceSites(t *testing.T) {
 				{"type": "logical", "mode": "and", "rules": [{"port": 53, "outbound": "proxy-a"}]},
 				{"network": "udp", "outbound": "other"}
 			],
-			"rule_set": [{"tag": "geoip", "type": "remote", "download_detour": "proxy-a"}]
+			"rule_set": [{"tag": "geoip", "type": "remote", "download_detour": "proxy-a"},
+				{"tag": "sites", "type": "remote", "http_client":{"detour":"proxy-a"}}]
 		},
 		"experimental": {
 			"clash_api": {"external_ui_download_detour": "proxy-a"},
@@ -45,6 +47,8 @@ func TestScanConfigBlobForOutboundTagCoversAllReferenceSites(t *testing.T) {
 		`dns server "dns-remote" (detour)`,
 		"ntp (detour)",
 		`rule_set "geoip" (download_detour)`,
+		`rule_set "sites" (http_client.detour)`,
+		`http_client "http" (detour)`,
 		"clash_api (external_ui_download_detour)",
 	}
 	lazyLocators := []string{

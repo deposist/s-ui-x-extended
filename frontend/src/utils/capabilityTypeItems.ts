@@ -1,10 +1,6 @@
 import { i18n } from '@/locales'
 
-// One row of the /api/capabilities response that tells whether a type can run in
-// this binary: not compiled in (build tag absent) or not implemented on this
-// platform (e.g. REDIRECT/TPROXY outside linux). The editors keep every type
-// visible but disabled with the reason, so an unusable entry is explained rather
-// than silently missing.
+// The server reports build and platform availability for each registered type.
 export type CapabilityRow = {
   type: string
   available: boolean
@@ -44,14 +40,8 @@ export function unavailableReason(rows: CapabilityRow[], type: string): string {
   return i18n.global.t('capability.notInBuild')
 }
 
-/**
- * v-select items for a type-map (`OutTypes`/`InTypes`/`EpTypes`/`SrvTypes`) where
- * unusable types stay listed, disabled, with the reason appended to the label.
- */
 export function capabilityTypeItems(types: Record<string, string>, rows: CapabilityRow[]): TypeItem[] {
-  return Object.entries(types).map(([label, value]) => {
-    const reason = unavailableReason(rows, value)
-    if (!reason) return { title: label, value }
-    return { title: `${label} — ${reason}`, value, props: { disabled: true } }
-  })
+  return Object.entries(types)
+    .filter(([, value]) => !rows.some(row => row.type === value && !row.available))
+    .map(([title, value]) => ({ title, value }))
 }

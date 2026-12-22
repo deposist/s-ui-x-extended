@@ -3,7 +3,8 @@
 # Build on the target platform. The backend uses CGO and the musl Cronet
 # archive for that same architecture, so a BUILDPLATFORM stage cannot link it.
 FROM node:alpine@sha256:3ad34ca6292aec4a91d8ddeb9229e29d9c2f689efd0dd242860889ac71842eba AS front-builder
-WORKDIR /app
+WORKDIR /app/frontend
+COPY core/capabilities/*.json /app/core/capabilities/
 COPY frontend/ ./
 # npm ci (not install) so the image is built from the exact, audited
 # package-lock.json — matches CI/release and fails closed on lockfile drift.
@@ -24,12 +25,12 @@ ENV CGO_ENABLED=1 \
 RUN apk add --no-cache gcc musl-dev lld git
 
 COPY . .
-COPY --from=front-builder /app/dist/ /app/web/html/
+COPY --from=front-builder /app/frontend/dist/ /app/web/html/
 
 RUN set -eu; \
     case "$TARGETARCH/${TARGETVARIANT:-}" in arm/v6) export GOARM=6 ;; arm/*) export GOARM=7 ;; esac; \
     go build -mod=readonly -ldflags="-w -s -checklinkname=0 -linkmode external -extldflags '-static -Wl,--no-dynamic-linker'" \
-    -tags "with_quic,with_grpc,with_utls,with_acme,with_gvisor,badlinkname,tfogo_checklinkname0,with_tailscale,with_dhcp,with_wireguard,with_masque,with_mtproxy,with_openvpn,with_sudoku,with_trusttunnel,with_call,with_ccm,with_ocm,with_oomkiller,with_cloudflared,with_openconnect,with_profiler,with_manager,with_usbip,with_naive_outbound,with_musl" \
+    -tags "with_quic,with_grpc,with_utls,with_acme,with_gvisor,badlinkname,tfogo_checklinkname0,with_tailscale,with_dhcp,with_wireguard,with_masque,with_mtproxy,with_openvpn,with_sudoku,with_trusttunnel,with_call,with_oomkiller,with_cloudflared,with_openconnect,with_profiler,with_manager,with_usbip,with_naive_outbound,with_musl" \
     -o sui main.go; \
     ./sui -v
 

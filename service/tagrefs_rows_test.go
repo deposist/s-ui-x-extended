@@ -106,11 +106,11 @@ func TestScanEndpointAndServiceRowsForOutboundDetour(t *testing.T) {
 	}
 
 	serviceRefs := scanServiceRowsForOutboundDetour([]model.Service{
-		{Id: 1, Type: "ccm", Tag: "ccm-svc", Options: json.RawMessage(`{"detour":"proxy-a"}`)},
+		{Id: 1, Type: "usbip-client", Tag: "usbip-svc", Options: json.RawMessage(`{"detour":"proxy-a"}`)},
 		{Id: 2, Type: "ssm-api", Tag: "ssm", Options: json.RawMessage(`{"servers":{"/m":"ss-in"}}`)},
 	}, "proxy-a")
-	if len(serviceRefs) != 1 || serviceRefs[0].Locator != `ccm service "ccm-svc" (detour)` {
-		t.Fatalf("service refs = %+v, want only ccm-svc", serviceRefs)
+	if len(serviceRefs) != 1 || serviceRefs[0].Locator != `usbip-client service "usbip-svc" (detour)` {
+		t.Fatalf("service refs = %+v, want only usbip-svc", serviceRefs)
 	}
 }
 

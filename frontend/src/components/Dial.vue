@@ -105,7 +105,7 @@
         :label="$t('dial.connTimeout')"
         hide-details
         type="number"
-        min="1"
+        min="0" step="any"
         :suffix="$t('date.s')"
         v-model.number="connectTimeout">
           <template #append-inner>
@@ -115,17 +115,6 @@
       </v-col>
     </v-row>
     <DomainResolver v-if="optionDR" :data="dial" field="domain_resolver" />
-    <v-row v-if="optionDomainStrategy">
-      <v-col cols="12" sm="6" md="4">
-        <v-select
-          :hint="$t('dial.hint.domainStrategy')" persistent-hint
-          clearable
-          :label="$t('dial.domainStrategy')"
-          :items="domainStrategies"
-          v-model="dial.domain_strategy">
-        </v-select>
-      </v-col>
-    </v-row>
     <v-row v-if="optionNetworkStrategy">
       <v-col cols="12" sm="6" md="4">
         <v-select
@@ -158,7 +147,7 @@
           v-model="fallbackDelayMs"
           :hint="$t('dial.hint.fallbackDelay')" persistent-hint
           type="number"
-          min="1"
+          min="0" step="any"
           suffix="ms"
           :label="$t('rule.fallbackDelay')">
         </v-text-field>
@@ -235,9 +224,6 @@
               <v-switch v-model="optionDR" color="primary" :label="$t('dial.domainResolver')" :hint="$t('dial.hint.resolver')" persistent-hint></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">
-              <v-switch v-model="optionDomainStrategy" color="primary" :label="$t('dial.domainStrategy')" :hint="$t('dial.hint.domainStrategy')" persistent-hint></v-switch>
-            </v-list-item>
-            <v-list-item v-if="mode != 'client'">
               <v-switch v-model="optionNetworkStrategy" color="primary" :label="$t('singbox.networkStrategy')" :hint="$t('dial.hint.networkStrategy')" persistent-hint></v-switch>
             </v-list-item>
           </v-list>
@@ -248,6 +234,7 @@
 </template>
 
 <script lang="ts">
+import { durationMs, durationText } from '@/utils/coreDuration'
 import Data from '@/store/modules/data'
 import DomainResolver from '@/components/DomainResolver.vue'
 import SettingInfo from '@/components/SettingInfo.vue'
@@ -274,7 +261,6 @@ export default {
     outTags() { return [...Data().outbounds?.map((o:any) => o.tag), ...Data().endpoints?.map((e:any) => e.tag)] },
     networkTypes() { return ['wifi', 'cellular', 'ethernet', 'other'] },
     networkStrategies() { return ['fallback', 'hybrid'] },
-    domainStrategies() { return ['prefer_ipv4', 'prefer_ipv6', 'ipv4_only', 'ipv6_only'] },
     networkConflict(): boolean {
       return this.$props.dial.network_strategy != undefined &&
         (this.$props.dial.bind_interface != undefined ||
@@ -301,8 +287,8 @@ export default {
       }
     },
     connectTimeout: {
-      get() { return this.$props.dial.connect_timeout ? parseInt(this.$props.dial.connect_timeout.replace('s','')) : 5 },
-      set(newValue:number) { this.$props.dial.connect_timeout = newValue > 0 ? newValue + 's' : '5s' }
+      get() { return (durationMs(this.$props.dial.connect_timeout) ?? 5000) / 1000 },
+      set(value: string | number) { this.$props.dial.connect_timeout = durationText(value, 's') }
     },
     routingMark: {
       get() { return this.$props.dial.routing_mark?.toString() ?? '' },
@@ -318,9 +304,10 @@ export default {
       }
     },
     fallbackDelayMs: {
-      get() { return this.$props.dial.fallback_delay ? parseInt(this.$props.dial.fallback_delay.replace('ms','')) : undefined },
-      set(newValue:number | undefined) {
-        if (typeof newValue == 'number' && !isNaN(newValue) && newValue > 0 && newValue != 300) this.$props.dial.fallback_delay = `${newValue}ms`
+      get() { return durationMs(this.$props.dial.fallback_delay) },
+      set(value: string | number | undefined) {
+        const duration = durationText(value)
+        if (duration) this.$props.dial.fallback_delay = duration
         else delete this.$props.dial.fallback_delay
       }
     },
@@ -403,10 +390,6 @@ export default {
     optionDR: {
       get(): boolean { return this.$props.dial.domain_resolver != undefined },
       set(v:boolean) { v ? (this.dnsTags.length > 0 ? this.$props.dial.domain_resolver = this.dnsTags[0] : delete this.$props.dial.domain_resolver) : delete this.$props.dial.domain_resolver }
-    },
-    optionDomainStrategy: {
-      get(): boolean { return this.$props.dial.domain_strategy != undefined },
-      set(v:boolean) { v ? this.$props.dial.domain_strategy = 'prefer_ipv4' : delete this.$props.dial.domain_strategy }
     },
     optionNetworkStrategy: {
       get(): boolean {

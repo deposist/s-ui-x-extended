@@ -401,6 +401,7 @@
       </v-expansion-panel-text>
     </v-expansion-panel>
   </v-expansion-panels>
+  <CoreOptionsEditor v-model="appConfig" />
 </template>
 
 <script lang="ts" setup>
@@ -408,6 +409,7 @@ import Data from '@/store/modules/data'
 import Dial from '@/components/Dial.vue'
 import SettingInfo from '@/components/SettingInfo.vue'
 import ConfigCollection from '@/components/ConfigCollection.vue'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { computed, ref, onBeforeMount, watch } from 'vue'
 import { i18n } from '@/locales'
 import { Config, Ntp } from '@/types/config'

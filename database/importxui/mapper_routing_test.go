@@ -445,7 +445,8 @@ func TestApply_RoutingMergesIntoLiveConfig(t *testing.T) {
 	if u, _ := gs["url"].(string); !strings.Contains(u, ".srs") {
 		t.Errorf("geosite rule set missing a usable url: %v", gs)
 	}
-	if gs["type"] != "remote" || gs["download_detour"] != "direct" {
+	client, _ := gs["http_client"].(map[string]any)
+	if gs["type"] != "remote" || client["detour"] != "direct" {
 		t.Errorf("geosite rule set is not a valid remote rule set: %v", gs)
 	}
 	dns := parsed["dns"].(map[string]any)

@@ -19,6 +19,7 @@ vi.mock('@/locales', () => ({
 }))
 
 import Data from './data'
+import { push } from 'notivue'
 
 interface TestResponse {
   success: true
@@ -99,4 +100,15 @@ describe('Data server cursor and subscription availability', () => {
     data.setNewData({ revision: 3, config: {}, subURI: 'https://back.example/sub/' })
     expect(data.subURI).toBe('https://back.example/sub/')
   })
+})
+
+it('warns on a committed save that the core failed to apply and keeps the saved records', async () => {
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  const data = Data()
+  post.mockResolvedValueOnce(response({ coreApplyFailed: true, services: [{ type: 'api', tag: 'controller' }] }))
+  expect(await data.save('services', 'new', { type: 'api', tag: 'controller' })).toBe(true)
+  expect(data.services).toEqual([{ type: 'api', tag: 'controller' }])
+  expect(push.warning).toHaveBeenCalledOnce()
+  expect(push.success).not.toHaveBeenCalled()
 })

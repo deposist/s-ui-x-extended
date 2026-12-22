@@ -106,6 +106,7 @@
               <Sudoku v-if="inbound.type == inTypes.Sudoku" direction="in" :data="inbound" :field-hints="currentFieldHints" />
               <TrustTunnel v-if="inbound.type == inTypes.TrustTunnel" direction="in" :data="inbound" :field-hints="currentFieldHints" />
               <SshInbound v-if="inbound.type == inTypes.SSH" :data="inbound" :field-hints="currentFieldHints" />
+              <Snell v-if="inbound.type == inTypes.Snell" :data="inbound" inbound />
               <MTProxy v-if="inbound.type == inTypes.MTProxy" :data="inbound" :field-hints="currentFieldHints" />
               <Call v-if="inbound.type == inTypes.Call" direction="in" :data="inbound" :field-hints="currentFieldHints" />
               <BondInbound v-if="inbound.type == inTypes.Bond" :data="inbound" :inTags="inTags" />
@@ -118,6 +119,7 @@
               <Users v-if="hasUser" :clients="clients" :data="initUsers" :field-hints="currentFieldHints" />
               <InTls v-if="HasTls.includes(inbound.type)"  :inbound="inbound" :tlsConfigs="tlsConfigs" :tls_id="inbound.tls_id" :field-hints="currentFieldHints" :allowed-template-kinds="allowedTlsTemplateKinds" />
               <Multiplex v-if="MuxAvailable.includes(inbound.type)" direction="in" :data="inbound" :field-hints="currentFieldHints" />
+              <CoreOptionsEditor v-model="inbound" scope="Inbound" />
             </v-window-item>
             <v-window-item value="c">
               <OutJsonVue v-if="inbound.out_json" :inData="inbound" :type="inbound.type" :field-hints="currentFieldHints" />
@@ -164,10 +166,12 @@
 </template>
 
 <script lang="ts">
+import { callError } from '@/utils/callOptions'
 import { InTypes, createInbound, Addr, ShadowTLS } from '@/types/inbounds'
 import {inboundAssignable, HasInData, HasTls, MuxAvailable, OnlyTLS, noListenInboundTypes } from '@/types/capabilities'
 import HttpUtils from '@/plugins/httputil'
 import RandomUtil from '@/plugins/randomUtil'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import Dial from '@/components/Dial.vue'
 import DomainResolver from '@/components/DomainResolver.vue'
 import Listen from '@/components/Listen.vue'
@@ -187,6 +191,7 @@ import Mieru from '@/components/protocols/Mieru.vue'
 import Sudoku from '@/components/protocols/Sudoku.vue'
 import TrustTunnel from '@/components/protocols/TrustTunnel.vue'
 import SshInbound from '@/components/protocols/SshInbound.vue'
+import Snell from '@/components/protocols/Snell.vue'
 import MTProxy from '@/components/protocols/MTProxy.vue'
 import Call from '@/components/protocols/Call.vue'
 import BondInbound from '@/components/protocols/BondInbound.vue'
@@ -366,7 +371,7 @@ export default {
     },
     async saveChanges() {
       // Guard against double-submit (button is also :disabled while loading).
-      if (!this.$props.visible || this.loading || this.loadFailed) return
+      if (!this.$props.visible || this.loading || !this.validate) return
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("inbound", this.inbound.id, this.inbound.tag)
       if (isDuplicatedTag) return
@@ -391,6 +396,7 @@ export default {
       if (this.loadFailed) return false
       if (this.inbound == undefined) return false
       if (this.inbound.tag == "") return false
+      if (this.inbound.type === InTypes.Call && callError(this.inbound as Record<string, any>, 'in')) return false
       if (this.inbound.listen_port > 65535 || this.inbound.listen_port < 1) return false
       if (this.OnlyTLS.includes(this.inbound.type) && this.inbound.tls_id == 0) return false
       if (!this.selectedTlsTemplateCompatible) return false
@@ -403,6 +409,7 @@ export default {
       return capabilityTypeItems(this.inTypes, this.capabilityRows)
     },
     hasUser() {
+      if (this.inbound.type === InTypes.Snell && (this.inbound as any).snell_psk_only) return false
       if (this.$props.id > 0) return false
       if (!this.inboundAssignable.includes(this.inbound.type)) return false
       if (this.inbound.type == InTypes.ShadowTLS && (<ShadowTLS>this.inbound).version < 3 ) return false
@@ -450,7 +457,7 @@ export default {
     Listen, InTls, Hysteria2, Naive, Direct, Shadowsocks,
     Users, Hysteria, ShadowTls, TProxy, Multiplex, Tuic, Tun,
     Trojan, AnyTls, Transport, AddrVue, OutJsonVue, Dial, DomainResolver,
-    Mieru, Sudoku, TrustTunnel, SshInbound, MTProxy, Call, BondInbound, CoreFailoverInbound, VlessInbound,
-    SettingInfo, Vmess, Redirect, Cloudflared }
+    Mieru, Sudoku, TrustTunnel, SshInbound, Snell, MTProxy, Call, BondInbound, CoreFailoverInbound, VlessInbound,
+    SettingInfo, Vmess, CoreOptionsEditor, Redirect, Cloudflared }
 }
 </script>

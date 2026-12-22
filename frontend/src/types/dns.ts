@@ -53,7 +53,6 @@ const defaultValues: Record<DnsType, DnsServer> = {
   quic: { type: 'quic', server_port: 853, tls: { enabled: true } },
   https: { type: 'https', server_port: 443, tls: { enabled: true }, headers: {} },
   h3: { type: 'h3', server_port: 443, tls: { enabled: true }, headers: {} },
-  predefined: { type: 'predefined', rcode: 'NOERROR' },
   dhcp: { type: 'dhcp' },
   mdns: { type: 'mdns' },
   fakeip: { type: 'fakeip', inet4_range: '198.18.0.0/15', inet6_range: 'fc00::/18' },
@@ -218,7 +217,6 @@ export interface dnsRule extends generalDnsRule {
   clash_mode?: string
   rule_set?: string[]
   rule_set_ip_cidr_match_source?: boolean
-  rule_set_ip_cidr_accept_empty?: boolean
   network_type?: ('wifi' | 'cellular' | 'ethernet' | 'other')[]
   network_is_expensive?: boolean
   network_is_constrained?: boolean

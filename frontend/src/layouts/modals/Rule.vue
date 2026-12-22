@@ -183,7 +183,7 @@
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-text-field
-                v-model.number="ruleData.fallback_delay"
+                v-model="fallbackDelayMs" step="any"
                 :label="$t('rule.fallbackDelay')"
                 type="number"
                 min="0"
@@ -318,11 +318,14 @@
             </v-card-actions>
           </v-card>
         </v-dialog>
+        <CoreOptionsEditor v-model="ruleData" scope="RuleAction" :exclude="['action']" />
   </form-shell>
 </template>
 
 <script lang="ts">
-import { logicalRule, rule, isRouteActionKey, routeDialerActionKeys } from '@/types/rules'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
+import { durationMs, durationText } from '@/utils/coreDuration'
+import { logicalRule, rule, isRouteActionKey } from '@/types/rules'
 import RuleOptions from '@/components/Rule.vue'
 import RouteRuleNode from '@/components/rules/RouteRuleNode.vue'
 import FormShell from '@/components/nexus/drawers/FormShell.vue'
@@ -364,7 +367,6 @@ export default {
       },
       actions: [
         { title: 'Route', value: 'route'},
-        { title: 'Direct', value: 'direct'},
         { title: 'Route Options', value: 'route-options'},
         { title: 'Bypass', value: 'bypass'},
         { title: 'Reject', value: 'reject'},
@@ -428,7 +430,8 @@ export default {
       this.conditionIssues = []
       if (this.$props.index != -1) {
         const newData = JSON.parse(this.$props.data)
-        if (newData.type) {
+        newData.action ||= 'route'
+        if (newData.type === 'logical') {
           this.ruleData = newData
         } else {
           this.ruleData = {
@@ -436,12 +439,9 @@ export default {
             mode: 'and',
             rules: <rule[]>[{}],
           }
+          delete newData.type
           Object.keys(newData).forEach(key => {
-            // Action-aware: a `direct` rule carries DialerOptions, and one of
-            // those keys (network_type) is also a match field. A flat lookup
-            // pushed every unlisted dialer key into rules[0], which rewrote it
-            // as a match condition on save.
-            if (isRouteActionKey(key, newData.action)) {
+            if (isRouteActionKey(key)) {
               this.ruleData[key] = newData[key]
             } else {
               this.ruleData.rules[0][key] = newData[key]
@@ -490,9 +490,6 @@ export default {
         case 'route-options':
           this.applyRouteOptions(newRule)
           break
-        case 'direct':
-          this.applyDirectOptions(newRule)
-          break
         case 'reject':
           newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
           newRule.no_drop = this.ruleData.no_drop? true : undefined
@@ -502,10 +499,12 @@ export default {
           newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
           break
         case 'resolve':
+          newRule.timeout = this.ruleData.timeout || undefined
+          newRule.disable_optimistic_cache = this.ruleData.disable_optimistic_cache || undefined
           newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
           newRule.server = this.ruleData.server?.length > 0 ? this.ruleData.server : undefined
           newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
+          newRule.rewrite_ttl = typeof this.ruleData.rewrite_ttl === 'number' ? this.ruleData.rewrite_ttl : undefined
           newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
           break
       }
@@ -572,17 +571,12 @@ export default {
       this.rootConfirm.resolve = null
       resolve?.(confirmed)
     },
-    applyDirectOptions(newRule:any) {
-      for (const key of [...routeDialerActionKeys, 'network_strategy', 'fallback_delay']) {
-        if (Object.prototype.hasOwnProperty.call(this.ruleData, key)) newRule[key] = this.ruleData[key]
-      }
-    },
     applyRouteOptions(newRule:any) {
       newRule.override_address = this.ruleData.override_address?.length > 0 ? this.ruleData.override_address : undefined
       newRule.override_port = this.ruleData?.override_port > 0 ? this.ruleData.override_port : undefined
       newRule.override_gateway = this.ruleData.override_gateway?.length > 0 ? this.ruleData.override_gateway : undefined
       newRule.network_strategy = this.ruleData.network_strategy?.length > 0 ? this.ruleData.network_strategy : undefined
-      newRule.fallback_delay = this.ruleData.fallback_delay > 0 ? this.ruleData.fallback_delay : undefined
+      newRule.fallback_delay = this.ruleData.fallback_delay ?? undefined
       newRule.udp_disable_domain_unmapping = this.ruleData.udp_disable_domain_unmapping? true : undefined
       newRule.udp_connect = this.ruleData.udp_connect? true : undefined
       newRule.udp_timeout = this.ruleData.udp_timeout?.length > 0 ? this.ruleData.udp_timeout : undefined
@@ -594,6 +588,14 @@ export default {
     }
   },
   computed: {
+    fallbackDelayMs: {
+      get(): number | undefined { return durationMs(this.ruleData.fallback_delay) },
+      set(value: number | string | undefined) {
+        const duration = durationText(value)
+        if (duration) this.ruleData.fallback_delay = duration
+        else delete this.ruleData.fallback_delay
+      },
+    },
     dirty(): boolean {
       return this.snapshot !== '' && JSON.stringify(this.ruleData) !== this.snapshot
     },
@@ -652,7 +654,7 @@ export default {
       }
     },
   },
-  components: { FormShell, SettingInfo, RuleOptions, RouteRuleNode }
+  components: { CoreOptionsEditor, FormShell, SettingInfo, RuleOptions, RouteRuleNode }
 }
 
 </script>

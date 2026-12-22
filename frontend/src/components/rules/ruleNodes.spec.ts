@@ -45,12 +45,8 @@ describe.each([
   })
 })
 
-describe('route modal action-aware partition', () => {
-  it('routes match/action classification through the context-sensitive helper', () => {
-    // network_type is both a DialerOptions and a match field; a flat lookup
-    // would misclassify it. The modal splits the loaded rule into action fields
-    // and the match half via isRouteActionKey, so the classification lives here
-    // rather than in the node (the node renders the already-split match half).
+describe('route modal action partition', () => {
+  it('separates action fields before editing conditions', () => {
     expect(routeModalSource).toContain('isRouteActionKey')
   })
 })

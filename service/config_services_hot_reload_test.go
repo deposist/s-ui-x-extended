@@ -45,6 +45,34 @@ func createTestService(t *testing.T, tag string) model.Service {
 	return svc
 }
 
+func TestConfigSaveServicesRejectsUnavailableOptionsBeforeApply(t *testing.T) {
+	initSettingTestDB(t)
+	svc := createTestService(t, "keep")
+	recorder := &recordedCoreOps{}
+	recorder.stubServiceHooks(t)
+	config := NewConfigServiceWithRuntime(NewRuntime(startTestCore(t)))
+	for _, payload := range []string{
+		`{"type":"ccm","tag":"removed"}`,
+		`{"type":"ocm","tag":"removed"}`,
+		`{"type":"unknown","tag":"unregistered"}`,
+		`{"type":"derp","tag":"unknown-field","unknown_field":true}`,
+	} {
+		for _, action := range []string{"new", "edit"} {
+			data := payload
+			if action == "edit" {
+				data = fmt.Sprintf(`{"id":%d,%s`, svc.Id, payload[1:])
+			}
+			if _, err := config.Save("services", action, json.RawMessage(data), "", "admin", ""); err == nil {
+				t.Fatalf("unexpectedly accepted %s %s", action, payload)
+			}
+		}
+	}
+	var rows []model.Service
+	if err := database.GetDB().Find(&rows).Error; err != nil || len(rows) != 1 || rows[0].Tag != "keep" || rows[0].Type != "derp" || len(recorder.ops) != 0 {
+		t.Fatalf("failed save changed data or running core: rows=%d, ops=%v, err=%v", len(rows), recorder.ops, err)
+	}
+}
+
 func TestConfigSaveServicesEditHotReloadsWithoutCoreRestart(t *testing.T) {
 	initSettingTestDB(t)
 	coreInstance := startTestCore(t)

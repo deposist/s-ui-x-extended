@@ -54,7 +54,6 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
     <v-row>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
@@ -89,12 +88,11 @@
 
 <script lang="ts">
 import { mieruTransport, mieruMultiplexing } from '@/types/recommended'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
   props: ['direction', 'data', 'fieldHints'],
-  components: {InboundAdvanced, FieldHint},
+  components: {FieldHint},
   data() {
     return {
       mieruTransport,

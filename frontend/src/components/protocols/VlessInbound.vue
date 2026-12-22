@@ -22,13 +22,11 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import SettingInfo from '@/components/SettingInfo.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import { applyVlessInboundRecommendedValues } from '@/utils/defaultRecommendations'
 
 export default {
@@ -50,6 +48,6 @@ export default {
       this.$emit('apply-recommended')
     },
   },
-  components: { SettingInfo, InboundAdvanced },
+  components: { SettingInfo },
 }
 </script>

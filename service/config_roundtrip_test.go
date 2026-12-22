@@ -224,10 +224,10 @@ func TestConfigRoundTripProtocolSpecificFields(t *testing.T) {
 		neighbourWant any
 	}{
 		{
-			name: "outbound direct override", section: "outbounds",
-			obj:   `{"type":"direct","tag":"direct-override","override_address":"127.0.0.1","override_port":443,"proxy_protocol":true}`,
-			field: "override_address", want: "127.0.0.1",
-			neighbour: "override_port", neighbourWant: float64(443),
+			name: "outbound direct dialer", section: "outbounds",
+			obj:   `{"type":"direct","tag":"direct-dial","bind_interface":"lo","fallback_delay":"1.5s"}`,
+			field: "bind_interface", want: "lo",
+			neighbour: "fallback_delay", neighbourWant: "1.5s",
 		},
 		{
 			name: "outbound vmess padding", section: "outbounds",

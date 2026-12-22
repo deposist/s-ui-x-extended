@@ -58,11 +58,7 @@ export interface WgPeer {
   reserved?: number[]
 }
 
-export interface Direct extends OutboundBasics, Dial {
-  override_address?: string
-  override_port?: number
-  proxy_protocol?: boolean
-}
+export interface Direct extends OutboundBasics, Dial {}
 
 export interface SOCKS extends OutboundBasics, Dial {
   server: string
@@ -156,9 +152,6 @@ export interface Hysteria extends OutboundBasics, Dial {
   obfs?: string
   auth_str?: string
   auth?: string
-  recv_window_conn?: number
-  recv_window?: number
-  disable_mtu_discovery?: boolean
   disable_path_mtu_discovery?: boolean
   idle_timeout?: string
   keep_alive_period?: string
@@ -328,11 +321,11 @@ export interface CallCookie {
 }
 
 export interface Call extends OutboundBasics, Dial {
+  credentials_path?: string
   platform?: string
   mode?: string
   read_buffer?: number
   max_buffered_amount?: number
-  memory_limit?: number
   join_link: string
   cookies?: CallCookie[]
 }

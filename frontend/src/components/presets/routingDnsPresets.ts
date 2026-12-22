@@ -161,7 +161,7 @@ const remoteRuleSet = (tag: string, url: string, downloadDetour: string) => ({
   tag,
   format: 'binary',
   url,
-  download_detour: downloadDetour,
+  http_client: { detour: downloadDetour },
   update_interval: '24h',
 })
 

@@ -93,13 +93,6 @@
       <v-col cols="12" sm="6" md="4" v-if="data.preallocated_buffers_per_pool != undefined">
         <v-text-field v-model.number="data.preallocated_buffers_per_pool" type="number" min="0" :label="$t('types.wg.preallocatedBuffers')" hide-details></v-text-field>
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data.domain_strategy != undefined">
-        <v-select v-model="data.domain_strategy" :items="domainStrategies" clearable :label="$t('types.wg.domainStrategy')" hide-details>
-          <template #append-inner>
-            <FieldHint :field-hints="fieldHints" field="domain_strategy" />
-          </template>
-        </v-select>
-      </v-col>
     </v-row>
     <v-row v-if="data.udp_mapping != undefined">
       <v-col cols="12" sm="6" md="4">
@@ -152,12 +145,6 @@
             </v-list-item>
             <v-list-item>
               <v-switch v-model="optionPreallocatedBuffers" color="primary" :label="$t('types.wg.preallocatedBuffers')" hide-details></v-switch>
-            </v-list-item>
-            <v-list-item>
-              <div class="d-flex align-center ga-1">
-                <v-switch v-model="optionDomainStrategy" color="primary" :label="$t('types.wg.domainStrategy')" hide-details></v-switch>
-                <FieldHint :field-hints="fieldHints" field="domain_strategy" />
-              </div>
             </v-list-item>
             <v-list-item>
               <v-switch v-model="optionUdpNat" color="primary" :label="$t('types.wg.udpNat')" hide-details></v-switch>
@@ -224,7 +211,6 @@ export default {
     },
   },
   computed: {
-    domainStrategies() { return ['prefer_ipv4', 'prefer_ipv6', 'ipv4_only', 'ipv6_only'] },
     udpNatBehaviors() { return ['endpoint_independent', 'address_dependent', 'address_and_port_dependent'] },
     optionUdp: {
       get(): boolean { return this.$props.data.udp_timeout != undefined },
@@ -249,10 +235,6 @@ export default {
     optionPreallocatedBuffers: {
       get(): boolean { return this.$props.data.preallocated_buffers_per_pool != undefined },
       set(v:boolean) { v ? this.$props.data.preallocated_buffers_per_pool = 0 : delete this.$props.data.preallocated_buffers_per_pool }
-    },
-    optionDomainStrategy: {
-      get(): boolean { return this.$props.data.domain_strategy != undefined },
-      set(v:boolean) { v ? this.$props.data.domain_strategy = 'prefer_ipv4' : delete this.$props.data.domain_strategy }
     },
     optionUdpNat: {
       get(): boolean { return this.$props.data.udp_mapping != undefined },

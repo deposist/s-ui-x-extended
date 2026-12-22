@@ -11,11 +11,15 @@ import (
 )
 
 var legacyInboundRuleActionFields = map[string]struct{}{
-	"sniff":                        {},
-	"sniff_override_destination":   {},
-	"sniff_timeout":                {},
-	"domain_strategy":              {},
-	"udp_disable_domain_unmapping": {},
+	// These listener switches have no replacement. A true value prevents
+	// the TCP listener from starting on current versions.
+	"proxy_protocol":                  {},
+	"proxy_protocol_accept_no_header": {},
+	"sniff":                           {},
+	"sniff_override_destination":      {},
+	"sniff_timeout":                   {},
+	"domain_strategy":                 {},
+	"udp_disable_domain_unmapping":    {},
 }
 
 const defaultLegacyInboundConfig = `{

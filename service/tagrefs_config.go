@@ -18,7 +18,8 @@ func scanConfigBlobForOutboundTag(blob []byte, tag string) ([]TagReference, erro
 		return nil, nil
 	}
 	var config struct {
-		Dns struct {
+		HTTPClients []map[string]any `json:"http_clients"`
+		Dns         struct {
 			Servers []map[string]any `json:"servers"`
 		} `json:"dns"`
 		Ntp struct {
@@ -54,7 +55,15 @@ func scanConfigBlobForOutboundTag(blob []byte, tag string) ([]TagReference, erro
 	for i, rule := range config.Route.Rules {
 		refs = appendRouteRuleRefs(refs, rule, i, tag)
 	}
+	for i, client := range config.HTTPClients {
+		if client["detour"] == tag {
+			refs = append(refs, TagReference{Kind: "http_client", Locator: fmt.Sprintf("http_client %s (detour)", nameOrIndex(client["tag"], i))})
+		}
+	}
 	for i, ruleSet := range config.Route.RuleSet {
+		if client, ok := ruleSet["http_client"].(map[string]any); ok && client["detour"] == tag {
+			refs = append(refs, TagReference{Kind: "rule_set", Locator: fmt.Sprintf("rule_set %s (http_client.detour)", nameOrIndex(ruleSet["tag"], i))})
+		}
 		if detour, _ := ruleSet["download_detour"].(string); detour == tag {
 			refs = append(refs, TagReference{
 				Kind:    "rule_set",

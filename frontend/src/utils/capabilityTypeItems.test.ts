@@ -11,31 +11,28 @@ beforeAll(async () => {
 
 const types = { Wireguard: 'wireguard', OpenVPNClient: 'openvpn-client', Redirect: 'redirect' }
 
-describe('editor type picker explains unavailable types', () => {
-  it('lists every type and disables only the unusable ones', () => {
+describe('editor type picker hides unavailable types', () => {
+  it('lists only types that this binary can run', () => {
     const rows = capabilityRows([
       { type: 'wireguard', available: true },
       { type: 'openvpn-client', available: false },
     ])
     const items = capabilityTypeItems(types, rows)
 
-    expect(items.map((i) => i.value)).toEqual(['wireguard', 'openvpn-client', 'redirect'])
+    expect(items.map((i) => i.value)).toEqual(['wireguard', 'redirect'])
     expect(items.find((i) => i.value === 'wireguard')?.props).toBeUndefined()
-    expect(items.find((i) => i.value === 'openvpn-client')?.props).toEqual({ disabled: true })
+    expect(items.find((i) => i.value === 'openvpn-client')).toBeUndefined()
   })
 
-  it('names the platform when the type is only unimplemented here', () => {
+  it('omits a platform-restricted type', () => {
     const rows = capabilityRows([{ type: 'redirect', available: false, platforms: ['linux', 'darwin'] }])
-    const item = capabilityTypeItems(types, rows).find((i) => i.value === 'redirect')
-
-    expect(item?.title).toContain('linux/darwin')
-    expect(item?.props).toEqual({ disabled: true })
+    expect(capabilityTypeItems(types, rows).find((i) => i.value === 'redirect')).toBeUndefined()
   })
 
   it('falls back to the build reason when no platform list is reported', () => {
     const rows = capabilityRows([{ type: 'openvpn-client', available: false }])
     expect(unavailableReason(rows, 'openvpn-client')).toBeTruthy()
-    expect(capabilityTypeItems(types, rows).find((i) => i.value === 'openvpn-client')?.title).not.toContain('linux')
+    expect(capabilityTypeItems(types, rows).find((i) => i.value === 'openvpn-client')).toBeUndefined()
   })
 
   it('treats a missing or malformed capabilities response as "everything available"', () => {

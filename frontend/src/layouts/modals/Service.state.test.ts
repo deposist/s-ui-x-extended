@@ -16,8 +16,12 @@ describe.each([['classic', Service], ['nexus', ServiceDrawer]])('%s service form
       srv: { type, tag: 'derp', listen: '::', listen_port: 443 },
     }
     component.methods!.changeType.call(vm)
-    if (type === 'profiler') expect(vm.srv.listen).toBe('127.0.0.1:8964')
-    else expect(vm.srv).not.toHaveProperty('listen')
-    expect(vm.srv).not.toHaveProperty('listen_port')
+    if (type === 'profiler') {
+      expect(vm.srv.listen).toBe('127.0.0.1')
+      expect(vm.srv.listen_port).toBe(8964)
+    } else {
+      expect(vm.srv).not.toHaveProperty('listen')
+      expect(vm.srv).not.toHaveProperty('listen_port')
+    }
   })
 })

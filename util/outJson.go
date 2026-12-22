@@ -32,6 +32,7 @@ var outJSONBuilders = map[string]outJSONBuilder{
 	"vmess":       vmessOut,
 	// Phase 1: extended protocols now delivered as JSON outbounds.
 	"ssh":         sshOut,
+	"snell":       snellOut,
 	"mieru":       mieruOut,
 	"trusttunnel": trustTunnelOut,
 	"sudoku":      sudokuOut,
@@ -93,6 +94,27 @@ func FillOutJson(i *model.Inbound, hostname string) error {
 	}
 
 	return nil
+}
+
+// Snell v5 servers implement the v4 client protocol. The subscription
+// assembler adds only the requesting client's key to this template.
+func snellOut(out *map[string]interface{}, in map[string]interface{}) {
+	for _, field := range []string{"userkey", "users", "obfs_mode", "mode"} {
+		delete(*out, field)
+	}
+	(*out)["psk"] = in["psk"]
+	if version, _ := in["version"].(float64); version == 6 {
+		(*out)["version"] = 6
+		delete(*out, "obfs_host")
+		if mode, ok := in["mode"]; ok {
+			(*out)["mode"] = mode
+		}
+	} else {
+		(*out)["version"] = 4
+		if mode, ok := in["obfs_mode"]; ok {
+			(*out)["obfs_mode"] = mode
+		}
+	}
 }
 
 // addTls function
@@ -201,6 +223,8 @@ func hysteriaOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	delete(*out, "down_mbps")
 	delete(*out, "up_mbps")
 	delete(*out, "obfs")
+	delete(*out, "connection_receive_window")
+	delete(*out, "disable_path_mtu_discovery")
 	delete(*out, "recv_window_conn")
 	delete(*out, "disable_mtu_discovery")
 
@@ -213,11 +237,14 @@ func hysteriaOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	if obfs, ok := inbound["obfs"]; ok {
 		(*out)["obfs"] = obfs
 	}
-	if recvWindow, ok := inbound["recv_window_conn"]; ok {
-		(*out)["recv_window_conn"] = recvWindow
-	}
-	if disableMTU, ok := inbound["disable_mtu_discovery"]; ok {
-		(*out)["disable_mtu_discovery"] = disableMTU
+	for current, legacy := range map[string]string{
+		"connection_receive_window": "recv_window_conn", "disable_path_mtu_discovery": "disable_mtu_discovery",
+	} {
+		if value, ok := inbound[current]; ok {
+			(*out)[current] = value
+		} else if value, ok := inbound[legacy]; ok {
+			(*out)[current] = value
+		}
 	}
 }
 

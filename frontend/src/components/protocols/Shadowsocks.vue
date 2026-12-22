@@ -61,7 +61,6 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
@@ -69,7 +68,6 @@
 import Network from '@/components/Network.vue'
 import UoT from '@/components/UoT.vue'
 import RandomUtil from '@/plugins/randomUtil'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
@@ -131,6 +129,6 @@ export default {
       }
     }
   },
-  components: {Network, UoT, InboundAdvanced, FieldHint}
+  components: {Network, UoT, FieldHint}
 }
 </script>

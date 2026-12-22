@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/deposist/s-ui-x-extended/core"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
 	"github.com/deposist/s-ui-x-extended/util/common"
@@ -186,6 +187,13 @@ func (s *ProviderService) Save(tx *gorm.DB, act string, data json.RawMessage) er
 			}
 		}
 
+		candidate, err := provider.MarshalJSON()
+		if err != nil {
+			return err
+		}
+		if err := core.ValidateProviderJSON(candidate); err != nil {
+			return fmt.Errorf("provider %q: %w", provider.Tag, err)
+		}
 		err = tx.Save(&provider).Error
 		if err != nil {
 			return err

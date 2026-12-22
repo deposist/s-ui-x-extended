@@ -7,40 +7,13 @@ import (
 	"os"
 	"strings"
 
+	"github.com/deposist/s-ui-x-extended/core"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
 	"github.com/deposist/s-ui-x-extended/util/common"
 
 	"gorm.io/gorm"
 )
-
-// rejectInvalidCallOutbound blocks call outbounds that the core would reject
-// at start, before they reach the database. The call outbound schema has no
-// dial fields (it joins a room via join_link) and requires a non-empty
-// join_link; either violation makes every core start fail ("unknown field
-// \"server\"" / "missing join_link"), which crash-loops sing-box until the
-// row is removed by hand.
-func rejectInvalidCallOutbound(data json.RawMessage) error {
-	var fields struct {
-		Type       string  `json:"type"`
-		JoinLink   string  `json:"join_link"`
-		Server     *string `json:"server"`
-		ServerPort *uint16 `json:"server_port"`
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil // malformed payloads fail later in the model unmarshal
-	}
-	if fields.Type != "call" {
-		return nil
-	}
-	if fields.Server != nil || fields.ServerPort != nil {
-		return fmt.Errorf("call outbounds have no server or port; configure join_link instead (a saved server field makes the core reject the whole config)")
-	}
-	if strings.TrimSpace(fields.JoinLink) == "" {
-		return fmt.Errorf("call outbounds require a join_link (the invite link of a call room created by the host side); an empty join_link makes the core reject the whole config")
-	}
-	return nil
-}
 
 type OutboundService struct {
 	Runtime *Runtime
@@ -118,12 +91,19 @@ func (s *OutboundService) Save(tx *gorm.DB, act string, data json.RawMessage) (*
 }
 
 func (s *OutboundService) saveOutboundUpsert(tx *gorm.DB, data json.RawMessage) (*entityCoreChange, error) {
-	if err := rejectInvalidCallOutbound(data); err != nil {
-		return nil, err
-	}
 	var outbound model.Outbound
 	if err := outbound.UnmarshalJSON(data); err != nil {
 		return nil, err
+	}
+	if outbound.Type == "snell" {
+		if err := validateSnell(data); err != nil {
+			return nil, err
+		}
+	}
+	if outbound.Type == "call" {
+		if err := validateCallOptions(data, false); err != nil {
+			return nil, err
+		}
 	}
 	if strings.HasPrefix(outbound.Tag, subscriptionTagPrefix) {
 		return nil, common.NewError("outbound tag uses a reserved subscription prefix")
@@ -173,8 +153,25 @@ func (s *OutboundService) saveOutboundUpsert(tx *gorm.DB, data json.RawMessage) 
 		}
 	}
 
+	if outbound.Type != SubscriptionType {
+		candidate, err := outboundCoreJSON(tx, outbound)
+		if err != nil {
+			return nil, err
+		}
+		if err := core.ValidateOutboundJSON(candidate); err != nil {
+			return nil, fmt.Errorf("outbound %q: %w", outbound.Tag, err)
+		}
+	}
 	if err := tx.Save(&outbound).Error; err != nil {
 		return nil, err
+	}
+	for _, limiter := range nodeLimiters {
+		if old.Type == limiter && outbound.Type != old.Type {
+			if _, err := controlServiceChange(tx); err != nil {
+				return nil, err
+			}
+			break
+		}
 	}
 	if outbound.Type == SubscriptionType || old.Type == SubscriptionType {
 		return &entityCoreChange{needsRestart: true, restartReason: "subscription server selection changed"}, nil

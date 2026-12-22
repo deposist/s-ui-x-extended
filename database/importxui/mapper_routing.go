@@ -222,11 +222,11 @@ func registerRemoteRuleSet(ruleSets *[]any, seen map[string]struct{}, tag, url s
 	}
 	seen[tag] = struct{}{}
 	*ruleSets = append(*ruleSets, map[string]any{
-		"tag":             tag,
-		"type":            "remote",
-		"format":          "binary",
-		"url":             url,
-		"download_detour": directOutboundTag,
+		"tag":         tag,
+		"type":        "remote",
+		"format":      "binary",
+		"url":         url,
+		"http_client": map[string]any{"detour": directOutboundTag},
 	})
 }
 

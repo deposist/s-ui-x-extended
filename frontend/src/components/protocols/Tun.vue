@@ -32,9 +32,6 @@
           hide-details
         ></v-select>
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data.endpoint_independent_nat != undefined">
-        <v-switch v-model="optionEndpointIndependentNat" color="primary" :label="$t('singbox.independentNatCompatibility')" hide-details></v-switch>
-      </v-col>
     </v-row>
     <v-row>
       <v-col cols="12" sm="6" md="4">
@@ -174,17 +171,14 @@
         </template>
       </v-row>
     </template>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import Data from '@/store/modules/data'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: ['data', 'fieldHints'],
-  components: {InboundAdvanced},
   data() {
     return {
       menu: false
@@ -195,10 +189,6 @@ export default {
     emptyAppPreset() {
       return (this.$props.data.include_package != undefined && this.$props.data.include_package.length == 0) ||
         (this.$props.data.exclude_package != undefined && this.$props.data.exclude_package.length == 0)
-    },
-    optionEndpointIndependentNat: {
-      get() { return this.$props.data.endpoint_independent_nat ?? false },
-      set(v:boolean) { v ? this.$props.data.endpoint_independent_nat = true : delete this.$props.data.endpoint_independent_nat }
     },
     addrs: {
       get() { return this.$props.data.address?.join(',') },

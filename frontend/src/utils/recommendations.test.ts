@@ -334,7 +334,8 @@ describe('recommendation helpers', () => {
     const dnsRule: any = { type: 'logical', action: 'route' }
     applyDnsRuleRecommendedValues(dnsRule)
     expect(dnsRule.mode).toBe('or')
-    expect(dnsRule.strategy).toBe('prefer_ipv4')
+    expect(dnsRule.timeout).toBe('5s')
+    expect(dnsRule.strategy).toBeUndefined()
     expect(hasDnsRuleRecommendedPreset()).toBe(true)
     expect(dnsRuleFieldHints().action).toBe('types.dnsRule.hint.action')
 

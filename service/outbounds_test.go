@@ -13,18 +13,16 @@ func TestRejectUnknownCallOutboundDialFields(t *testing.T) {
 		json.RawMessage(`{"type":"call","tag":"call-1","server_port":444}`),
 	}
 	for _, payload := range rejected {
-		err := rejectInvalidCallOutbound(payload)
+		err := validateCallOptions(payload, false)
 		if err == nil || !strings.Contains(err.Error(), "join_link") {
 			t.Fatalf("call outbound with dial fields accepted: %s -> %v", payload, err)
 		}
 	}
 	allowed := []json.RawMessage{
-		json.RawMessage(`{"type":"call","tag":"call-1","join_link":"https://example.com/j"}`),
-		json.RawMessage(`{"type":"vless","tag":"v-1","server":"hello.watafafa.ru","server_port":443}`),
-		json.RawMessage(`{bad json`),
+		json.RawMessage(`{"type":"call","tag":"call-1","platform":"dion","join_link":"https://example.com/j"}`),
 	}
 	for _, payload := range allowed {
-		if err := rejectInvalidCallOutbound(payload); err != nil {
+		if err := validateCallOptions(payload, false); err != nil {
 			t.Fatalf("legitimate payload rejected: %s -> %v", payload, err)
 		}
 	}
@@ -33,15 +31,15 @@ func TestRejectUnknownCallOutboundDialFields(t *testing.T) {
 func TestRejectInvalidCallOutboundRequiresJoinLink(t *testing.T) {
 	rejected := []json.RawMessage{
 		json.RawMessage(`{"type":"call","tag":"call-1"}`),
-		json.RawMessage(`{"type":"call","tag":"call-1","join_link":"   "}`),
+		json.RawMessage(`{"type":"call","tag":"call-1","platform":"dion","join_link":"   "}`),
 	}
 	for _, payload := range rejected {
-		err := rejectInvalidCallOutbound(payload)
+		err := validateCallOptions(payload, false)
 		if err == nil || !strings.Contains(err.Error(), "join_link") {
 			t.Fatalf("call outbound without join_link accepted: %s -> %v", payload, err)
 		}
 	}
-	if err := rejectInvalidCallOutbound(json.RawMessage(`{"type":"call","tag":"call-1","join_link":"https://example.com/j"}`)); err != nil {
+	if err := validateCallOptions(json.RawMessage(`{"type":"call","tag":"call-1","platform":"dion","join_link":"https://example.com/j"}`), false); err != nil {
 		t.Fatalf("call outbound with join_link rejected: %v", err)
 	}
 }

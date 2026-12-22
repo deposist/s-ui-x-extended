@@ -1,11 +1,12 @@
+import type { HttpClient } from './config'
 interface generalRule {
   invert: boolean
-  action: 'route' | 'route-options' | 'direct' | 'reject' | 'hijack-dns' | 'sniff' | 'resolve' | 'bypass'
+  action: 'route' | 'route-options' | 'reject' | 'hijack-dns' | 'sniff' | 'resolve' | 'bypass'
   outbound?: string
   override_address?: string
   override_port?: number
   network_strategy?: string
-  fallback_delay?: number
+  fallback_delay?: string | number
   udp_disable_domain_unmapping?: boolean
   udp_connect?: boolean
   udp_timeout?: string
@@ -49,57 +50,13 @@ export const actionKeys = [
   // modal, which silently rewrote them as conditions on save.
   'override_gateway',
   'disable_cache',
+  'disable_optimistic_cache',
   'rewrite_ttl',
   'client_subnet',
 ]
 
-/**
- * `DialerOptions`, which the fork decodes into a rule only when its action is
- * `direct` (`DirectActionOptions` is a type alias of `DialerOptions`, selected by
- * `C.RuleActionTypeDirect`).
- *
- * Kept separate from `actionKeys` because of one genuine schema collision:
- * `network_type` is a `DialerOptions` field *and* a `RawDefaultRule` match field.
- * A flat key lookup has to guess wrong in one direction or the other, so the
- * partition is resolved by action instead — see `isRouteActionKey`.
- *
- * `network_strategy` and `fallback_delay` are intentionally absent: they are
- * already in `actionKeys` via `RawRouteOptionsActionOptions`, and listing a key
- * in both would make the partition order-dependent.
- */
-export const routeDialerActionKeys = [
-  'detour',
-  'bind_interface',
-  'inet4_bind_address',
-  'inet6_bind_address',
-  'bind_address_no_port',
-  'protect_path',
-  'routing_mark',
-  'reuse_addr',
-  'netns',
-  'connect_timeout',
-  'tcp_fast_open',
-  'tcp_multi_path',
-  'disable_tcp_keep_alive',
-  'tcp_keep_alive',
-  'tcp_keep_alive_interval',
-  'udp_fragment',
-  'domain_resolver',
-  'network_type',
-  'fallback_network_type',
-  'domain_strategy',
-] as const
+export const isRouteActionKey = (key: string): boolean => actionKeys.includes(key)
 
-/**
- * Whether a key belongs to the action half of a route rule.
- *
- * Context-sensitive on purpose. `network_type` is the only key the fork treats as
- * both an action and a match field, and which of the two it is depends entirely
- * on the rule's action, so this is decidable rather than a coin flip.
- */
-export const isRouteActionKey = (key: string, action: unknown): boolean =>
-  actionKeys.includes(key) ||
-  (action === 'direct' && (routeDialerActionKeys as readonly string[]).includes(key))
 /**
  * Every JSON field of the pinned fork's `option.RawDefaultRule` except `invert`,
  * which is owned by the node shape control rather than by the match editor.
@@ -213,7 +170,8 @@ export interface ruleset {
   rules?: headlessRule[]
   path?: string
   url?: string
-  download_detour?: string
+  initial_path?: string
+  http_client?: string | HttpClient
   update_interval?: string
 }
 

@@ -126,6 +126,9 @@ func parseGoStructs(dir string) (map[string]GoStruct, error) {
 				}
 				info := GoStruct{File: filepath.Base(path)}
 				for _, f := range st.Fields.List {
+					if f.Tag != nil && reflect.StructTag(strings.Trim(f.Tag.Value, "`")).Get("schema") == "omit" {
+						continue
+					}
 					typeName := exprString(f.Type)
 					if len(f.Names) == 0 {
 						info.Fields = append(info.Fields, GoField{

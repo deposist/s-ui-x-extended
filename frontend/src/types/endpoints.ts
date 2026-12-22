@@ -123,7 +123,6 @@ export interface VpnServer extends EndpointBasics {
   inbounds: any[]
   connect_timeout?: string
   default_gateway?: string
-  pool_size?: number
 }
 
 export interface OpenVPNRemote {
@@ -337,9 +336,6 @@ export interface VpnClient extends EndpointBasics {
   key: string
   outbound: any
   default_gateway?: string
-  reconnect_delay?: string
-  reject_delay?: string
-  pool_size?: number
 }
 
 // OpenConnect VPN client endpoint (AnyConnect/GlobalProtect/Fortinet/F5/Pulse/

@@ -12,6 +12,10 @@ import (
 	"gorm.io/gorm"
 )
 
+func fleetDatabasePath() string {
+	return filepath.ToSlash(filepath.Join(config.GetDBFolderPath(), "fleet.db"))
+}
+
 // FleetControllerServiceTag is the tag of the manager service the panel adds to
 // its own core config. Fixed, because the panel looks the manager up by type
 // and a controller runs exactly one.
@@ -56,7 +60,7 @@ func InjectFleetController(db *gorm.DB, services []json.RawMessage) []json.RawMe
 		"tag":  FleetControllerServiceTag,
 		"database": map[string]any{
 			"driver": "sqlite",
-			"dsn":    filepath.ToSlash(filepath.Join(config.GetDBFolderPath(), "fleet.db")),
+			"dsn":    fleetDatabasePath(),
 		},
 	}
 	encoded, err := json.Marshal(controller)

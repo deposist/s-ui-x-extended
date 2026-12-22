@@ -70,6 +70,7 @@ func (a *APIv2Handler) initRouter(g *gin.RouterGroup) {
 	// matches a single path segment, so a two-segment route resolves only when it
 	// is registered explicitly and ahead of it. The handler gates its own scope,
 	// which is why this path is absent from apiV2ActionScopes.
+	g.GET("/config/schema", a.ApiService.GetCoreSchema)
 	g.POST("/config/rule-conditions", a.ApiService.ValidateRuleConditions)
 	g.POST("/:postAction", a.postHandler)
 	g.GET("/:getAction", a.getHandler)

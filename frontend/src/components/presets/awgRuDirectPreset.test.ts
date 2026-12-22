@@ -48,7 +48,7 @@ describe('awg ru-direct preset', () => {
     applyAWGRuDirectState(config, { enabled: true, endpointTag: 'awg-endpoint' }, 'first-direct')
     applyAWGRuDirectState(config, { enabled: true, endpointTag: 'awg-endpoint' }, 'second-direct')
     expect((config.route!.rules as any[])[0].outbound).toBe('second-direct')
-    expect((config.route!.rule_set as any[])[0].download_detour).toBe('second-direct')
+    expect((config.route!.rule_set as any[])[0].http_client.detour).toBe('second-direct')
     expect(config.route!.rules).toHaveLength(1)
     expect(config.route!.rule_set).toHaveLength(1)
   })

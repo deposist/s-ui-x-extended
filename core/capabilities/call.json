@@ -1,0 +1,8 @@
+{
+  "dion": { "creator": true, "modes": [], "buffered": false },
+  "telemost": { "creator": true, "modes": [], "buffered": false },
+  "vk": { "creator": true, "modes": ["video", "video+kcp"], "buffered": true },
+  "wbstream": { "creator": true, "modes": ["dc", "video"], "buffered": true },
+  "blink": { "creator": true, "modes": ["dc", "video", "dc+kcp", "video+kcp"], "buffered": true },
+  "bitrix": { "creator": false, "modes": ["dc", "video"], "buffered": true }
+}

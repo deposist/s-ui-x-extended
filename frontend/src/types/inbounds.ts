@@ -1,7 +1,7 @@
 import RandomUtil from "@/plugins/randomUtil"
 import { iMultiplex } from "./multiplex"
 import { iTls } from "./tls"
-import { Dial } from "./dial"
+import { Dial, DomainResolveOptions } from "./dial"
 import { Transport } from "./transport"
 
 export const InTypes = {
@@ -24,6 +24,7 @@ export const InTypes = {
   TrustTunnel: 'trusttunnel',
   SSH: 'ssh',
   MTProxy: 'mtproxy',
+  Snell: 'snell',
   Call: 'call',
   Cloudflared: 'cloudflared',
   Tun: 'tun',
@@ -59,11 +60,6 @@ export interface Listen {
   disable_tcp_keep_alive?: boolean
   tcp_keep_alive?: string
   tcp_keep_alive_interval?: string
-  proxy_protocol?: boolean
-  proxy_protocol_accept_no_header?: boolean
-  domain_strategy?: string
-  domain_resolver?: string
-  udp_disable_domain_unmapping?: boolean
 }
 
 interface InboundBasics extends Listen {
@@ -86,11 +82,15 @@ export interface Direct extends InboundBasics {
   override_port?: number
 }
 export interface Mixed extends InboundBasics {
+  domain_resolver?: DomainResolveOptions
   set_system_proxy?: boolean
   tls?: iTls
 }
-export interface SOCKS extends InboundBasics {}
+export interface SOCKS extends InboundBasics {
+  domain_resolver?: DomainResolveOptions
+}
 export interface HTTP extends InboundBasics {
+  domain_resolver?: DomainResolveOptions
   set_system_proxy?: boolean
 }
 export interface Shadowsocks extends InboundBasics {
@@ -130,10 +130,6 @@ export interface Hysteria extends InboundBasics {
   up_mbps: number
   down_mbps: number
   obfs?: string
-  recv_window_conn?: number
-  recv_window_client?: number
-  max_conn_client?: number
-  disable_mtu_discovery?: boolean
   disable_path_mtu_discovery?: boolean
   idle_timeout?: string
   keep_alive_period?: string
@@ -242,7 +238,6 @@ export interface Tun extends InboundBasics {
   interface_name?: string
   address?: string[]
   mtu?: number
-  endpoint_independent_nat?: boolean
   udp_timeout?: string
   stack?: string
   auto_route?: boolean
@@ -334,28 +329,16 @@ export interface CallCookie {
   value?: string
 }
 
-// Call inbound embeds DialerOptions in the kernel. The panel inbound form
-// shows only the dialer fields that are absent from the shared Listen fields;
-// domain_resolver stays the Listen form (string).
-export interface Call extends InboundBasics {
+export interface Call extends InboundBasics, Dial {
+  credentials_path?: string
   platform?: string
   mode?: string
   read_buffer?: number
   max_buffered_amount?: number
-  memory_limit?: number
   cookies?: CallCookie[]
   join_link?: string
   email?: string
   password?: string
-  inet4_bind_address?: string
-  inet6_bind_address?: string
-  bind_address_no_port?: boolean
-  protect_path?: string
-  connect_timeout?: string
-  network_strategy?: 'default' | 'fallback' | 'hybrid'
-  network_type?: string[]
-  fallback_network_type?: string[]
-  fallback_delay?: string
 }
 
 export interface TrustTunnel extends InboundBasics {
@@ -364,6 +347,13 @@ export interface TrustTunnel extends InboundBasics {
   congestion_controller?: string
   cwnd?: number
   disable_path_mtu_discovery?: boolean
+}
+export interface Snell extends InboundBasics {
+  version: 5 | 6
+  psk: string
+  snell_psk_only?: boolean
+  obfs_mode?: 'none' | 'http' | 'tls'
+  mode?: 'default' | 'unshaped' | 'unsafe-raw'
 }
 export interface SSH extends InboundBasics {
   host_key?: string[]
@@ -411,6 +401,7 @@ type InterfaceMap = {
   sudoku: Sudoku
   trusttunnel: TrustTunnel
   ssh: SSH
+  snell: Snell
   mtproxy: MTProxy
   call: Call
   cloudflared: Cloudflared
@@ -451,6 +442,7 @@ const defaultValues: Record<InType, Inbound> = {
   mieru: <Mieru>{ type: InTypes.Mieru, transport: 'TCP' },
   sudoku: <Sudoku>{ type: InTypes.Sudoku, key: '', aead_method: 'chacha20-poly1305', padding_min: 10, padding_max: 30, handshake_timeout: 5, enable_pure_downlink: true },
   trusttunnel: <TrustTunnel>{ type: InTypes.TrustTunnel, tls_id: 0, network: ['tcp', 'udp'], congestion_controller: 'bbr' },
+  snell: <Snell>{ type: InTypes.Snell, version: 6 },
   ssh: <SSH>{ type: InTypes.SSH },
   mtproxy: <MTProxy>{ type: InTypes.MTProxy, prefer_ip: 'prefer-ipv4' },
   call: <Call>{ type: InTypes.Call, platform: 'dion', read_buffer: 32768 },
@@ -479,6 +471,9 @@ function applyCreateSecrets<T extends Inbound>(type: InType, inbound: Inbound, j
   const target = inbound as any
   const source = json as Record<string, unknown> | undefined
   switch (type) {
+    case InTypes.Snell:
+      if (!hasOwn(source, 'psk')) target.psk = RandomUtil.randomShadowsocksPassword(32)
+      break
     case InTypes.Shadowsocks:
       if (!hasOwn(source, 'method')) target.method = '2022-blake3-aes-256-gcm'
       if (!hasOwn(source, 'password') && typeof target.method === 'string' && target.method.length > 0 && target.method !== 'none') {

@@ -24,18 +24,16 @@
           :model-value="data.host_key_path" @update:model-value="setList('host_key_path', $event)"></v-combobox>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import { sshVersions } from '@/types/recommended'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
   props: ['data', 'fieldHints'],
-  components: {InboundAdvanced, FieldHint},
+  components: {FieldHint},
   data() {
     return {
       sshVersions,

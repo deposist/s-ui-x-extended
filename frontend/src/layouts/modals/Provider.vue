@@ -24,6 +24,7 @@
           <Inline v-if="provider.type == providerTypes.Inline" :data="provider" />
           <Local v-if="provider.type == providerTypes.Local" :data="provider" />
           <Remote v-if="provider.type == providerTypes.Remote" :data="provider" :tags="tags" />
+          <CoreOptionsEditor v-model="provider" scope="Provider" />
         </v-container>
       </v-card-text>
       <v-card-actions>
@@ -50,6 +51,7 @@
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { ProviderTypes, createProvider } from '@/types/providers'
 import RandomUtil from '@/plugins/randomUtil'
 import Inline from '@/components/protocols/provider/Inline.vue'
@@ -113,6 +115,6 @@ export default {
       }
     },
   },
-  components: { Inline, Local, Remote }
+  components: { Inline, Local, Remote, CoreOptionsEditor }
 }
 </script>

@@ -201,8 +201,6 @@ S-UI-X Extended это веб-панель на собственном форк�
 | resolved | DNS resolver service |
 | ssm-api | SSM API service |
 | derp | DERP service |
-| ccm | Нужна core-сборка с CCM |
-| ocm | Нужна core-сборка с OCM |
 | oom-killer | Нужна core-сборка с oom-killer |
 | profiler | Сервис профилирования для разработки |
 

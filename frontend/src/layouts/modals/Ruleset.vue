@@ -43,8 +43,8 @@
               :label="$t('objects.outbound')"
               :items="outTags"
               clearable
-              @click:clear="delete rule_set.download_detour"
-              v-model="rule_set.download_detour">
+              v-model="downloadDetour"
+              :disabled="typeof rule_set.http_client === 'string'">
             </v-select>
           </v-col>
           <v-col cols="12" sm="6" md="4">
@@ -65,10 +65,13 @@
             @delete="rule_set.rules?.splice(index, 1)"
           />
         </template>
+        <CoreOptionsEditor v-model="rule_set" scope="RuleSet" :exclude="['type', 'tag']" />
   </form-shell>
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
+import { durationMs } from '@/utils/coreDuration'
 import RandomUtil from '@/plugins/randomUtil'
 import { ruleset } from '@/types/rules'
 import HeadlessRule from '@/components/HeadlessRule.vue'
@@ -103,13 +106,15 @@ export default {
         delete this.rule_set.format
         delete this.rule_set.path
         delete this.rule_set.url
-        delete this.rule_set.download_detour
+        delete this.rule_set.http_client
+        delete this.rule_set.initial_path
         delete this.rule_set.update_interval
         if (!this.rule_set.rules) this.rule_set.rules = []
       } else if (t == 'local') {
         if (!this.rule_set.format) this.rule_set.format = 'binary'
         delete this.rule_set.url
-        delete this.rule_set.download_detour
+        delete this.rule_set.http_client
+        delete this.rule_set.initial_path
         delete this.rule_set.update_interval
         delete this.rule_set.rules
       } else {
@@ -132,7 +137,8 @@ export default {
         delete savedRuleSet.format
         delete savedRuleSet.path
         delete savedRuleSet.url
-        delete savedRuleSet.download_detour
+        delete savedRuleSet.http_client
+        delete savedRuleSet.initial_path
         delete savedRuleSet.update_interval
       }
       this.$emit('save', savedRuleSet)
@@ -143,8 +149,23 @@ export default {
     dirty(): boolean {
       return this.snapshot !== '' && JSON.stringify(this.rule_set) !== this.snapshot
     },
+    downloadDetour: {
+      get(): string | undefined {
+        const client = this.rule_set.http_client
+        return typeof client === 'object' ? client?.detour : undefined
+      },
+      set(tag: string | null) {
+        const client = this.rule_set.http_client
+        if (typeof client === 'string') return
+        const options = { ...client }
+        if (tag) options.detour = tag
+        else delete options.detour
+        if (Object.keys(options).length) this.rule_set.http_client = options
+        else delete this.rule_set.http_client
+      },
+    },
     update_intervals: {
-      get() { return this.rule_set.update_interval != undefined ? parseInt(this.rule_set.update_interval.replace('d','')) : 0 },
+      get() { return this.rule_set.update_interval != undefined ? (durationMs(this.rule_set.update_interval) ?? 0) / 86400000 : 0 },
       set(v:number) { this.rule_set.update_interval = v>0 ?  v + 'd' : undefined }
     },
   },
@@ -155,6 +176,6 @@ export default {
       }
     },
   },
-  components: { FormShell, HeadlessRule },
+  components: { CoreOptionsEditor, FormShell, HeadlessRule },
 }
 </script>

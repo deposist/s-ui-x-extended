@@ -182,7 +182,7 @@ func createNewOutbounds(tx *gorm.DB, outbounds []model.Outbound, report *Report)
 // ensureDirectOutbound appends a built-in direct outbound (tag "direct") to
 // outbounds when the migrated routing references "direct" - either a rule that
 // routes to it (from an Xray freedom outbound) or a remote rule set whose
-// download_detour is "direct" - but none exists yet. sing-box only auto-creates
+// HTTP client uses "direct" - but none exists yet. sing-box only auto-creates
 // a fallback direct outbound when there are zero outbounds, so a migrated config
 // that has any other outbound would otherwise fail at route time with
 // "outbound not found: direct". It is a no-op when a direct outbound already
@@ -232,7 +232,8 @@ func routingReferencesDirect(mapped map[string]any) bool {
 	}
 	for _, rs := range toAnySlice(route["rule_set"]) {
 		if m, ok := rs.(map[string]any); ok {
-			if d, _ := m["download_detour"].(string); d == directOutboundTag {
+			client, _ := m["http_client"].(map[string]any)
+			if m["download_detour"] == directOutboundTag || client["detour"] == directOutboundTag {
 				return true
 			}
 		}
@@ -320,7 +321,7 @@ func (s *applyState) applyRouting(ctx context.Context, tx *gorm.DB, src *sourceD
 	s.report.warnAll(outboundWarnings)
 	mapped, warnings, mappedCount, manualCount := MapXrayRouting(xrayConfig, targets)
 	// A migrated rule that routes to "direct" - or a remote rule set that
-	// downloads via download_detour:"direct" - needs a real direct outbound.
+	// downloads through "direct" - needs a real direct outbound.
 	// sing-box 1.11+ only auto-creates one when there are no outbounds and no
 	// route.final, so a config with any other outbound would otherwise fail at
 	// route time with "outbound not found: direct".

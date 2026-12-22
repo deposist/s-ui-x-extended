@@ -91,7 +91,7 @@ const main = async () => {
     'with_quic', 'with_grpc', 'with_utls', 'with_acme', 'with_gvisor',
     'with_tailscale', 'with_dhcp', 'with_wireguard', 'with_masque',
     'with_mtproxy', 'with_openvpn', 'with_sudoku', 'with_trusttunnel',
-    'with_call', 'with_ccm', 'with_ocm', 'with_oomkiller',
+    'with_call', 'with_oomkiller',
   ]
   const backendEnv = {
     ...process.env,

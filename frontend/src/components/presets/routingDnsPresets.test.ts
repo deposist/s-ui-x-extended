@@ -84,7 +84,7 @@ describe('routing DNS preset catalog', () => {
       // A local rule-set must not keep remote-only fields: sing-box would
       // reject the unknown keys and refuse to start.
       expect(ruleSet).not.toHaveProperty('url')
-      expect(ruleSet).not.toHaveProperty('download_detour')
+      expect(ruleSet).not.toHaveProperty('http_client')
       expect(ruleSet).not.toHaveProperty('update_interval')
     }
   })
@@ -182,13 +182,13 @@ describe('routing DNS preset catalog', () => {
       type: 'remote',
       format: 'binary',
       url: 'https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/sing-box/rule-set-geosite/geosite-category-ru.srs',
-      download_detour: 'direct',
+      http_client: { detour: 'direct' },
     })
     expect(ruleSets['preset-ru-direct-geoip']).toMatchObject({
       type: 'remote',
       format: 'binary',
       url: 'https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release/sing-box/rule-set-geoip/geoip-ru.srs',
-      download_detour: 'direct',
+      http_client: { detour: 'direct' },
     })
 
     expect(ruleOutboundByRuleSet(result.config)['preset-ru-direct-geosite,preset-ru-direct-geoip']).toBe('direct')
@@ -212,11 +212,11 @@ describe('routing DNS preset catalog', () => {
     ])
     expect(ruleSets['preset-zh-direct-geosite']).toMatchObject({
       url: 'https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-geolocation-cn.srs',
-      download_detour: 'direct',
+      http_client: { detour: 'direct' },
     })
     expect(ruleSets['preset-zh-direct-geoip']).toMatchObject({
       url: 'https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs',
-      download_detour: 'direct',
+      http_client: { detour: 'direct' },
     })
     expect(ruleOutboundByRuleSet(config)['preset-zh-direct-geosite,preset-zh-direct-geoip']).toBe('direct')
     expect((config.route.rules as any[]).some(rule => rule.rule_set?.includes('preset-zh-direct-geosite-non-cn'))).toBe(false)

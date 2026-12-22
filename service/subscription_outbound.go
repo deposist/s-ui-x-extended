@@ -247,7 +247,9 @@ func (s *ConfigService) RefreshSubscriptions(ctx context.Context, force bool) er
 		s.runtime().updates().Advance()
 		realtime.Publish(realtime.TopicConfigInvalidated, nil)
 		if changed {
-			s.applyPostCommitCoreChanges(postCommitCorePlan{needsCoreRestart: true, restartReason: "subscription server configuration updated"})
+			if err := s.applyPostCommitCoreChanges(postCommitCorePlan{needsCoreRestart: true, restartReason: "subscription server configuration updated"}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

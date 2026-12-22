@@ -111,6 +111,7 @@
         <OpenVPNEndpoint v-if="endpoint.type == epTypes.OpenVPNClient || endpoint.type == epTypes.OpenVPNServer" :data="endpoint" :field-hints="currentFieldHints" />
         <OpenConnect v-if="endpoint.type == epTypes.OpenConnect" :data="endpoint" :field-hints="currentFieldHints" />
         <Dial v-if="!noDial.includes(endpoint.type)" :dial="endpoint" :field-hints="currentFieldHints" />
+        <CoreOptionsEditor v-model="endpoint" scope="Endpoint" :exclude="awgManagedFlag ? ['peers'] : []" />
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -136,6 +137,7 @@
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { EpTypes, createEndpoint } from '@/types/endpoints'
 import RandomUtil from '@/plugins/randomUtil'
 import Dial from '@/components/Dial.vue'
@@ -563,6 +565,6 @@ export default {
       }
     },
   },
-  components: { SettingInfo, Dial, Wireguard, Warp, TailscaleVue, VpnServer, VpnClient, OpenVPNEndpoint, OpenConnect }
+  components: { CoreOptionsEditor, SettingInfo, Dial, Wireguard, Warp, TailscaleVue, VpnServer, VpnClient, OpenVPNEndpoint, OpenConnect }
 }
 </script>

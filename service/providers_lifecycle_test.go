@@ -51,7 +51,18 @@ func TestConfigSaveProviderAppliesToRunningCore(t *testing.T) {
 	if manager == nil {
 		t.Fatal("running core has no provider manager")
 	}
-	if _, exists := manager.Get("created-provider"); !exists {
+	loaded, exists := manager.Get("created-provider")
+	if !instance.IsRunning() || !exists {
 		t.Fatal("saved provider was not applied to the running core")
+	}
+	if items := loaded.Outbounds(); len(items) != 1 || items[0].Tag() != "created-provider/provider-member" || items[0].Type() != "socks" {
+		t.Fatal("inline provider did not register the configured outbound")
+	}
+	if err := configService.RestartCore(); err != nil {
+		t.Fatal(err)
+	}
+	manager = singService.FromContext[adapter.ProviderManager](instance.GetCtx())
+	if loaded, exists := manager.Get("created-provider"); !exists || len(loaded.Outbounds()) != 1 {
+		t.Fatal("inline provider disappeared on restart")
 	}
 }

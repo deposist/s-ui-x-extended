@@ -218,6 +218,7 @@ func generateClientConfig(name string) (json.RawMessage, error) {
 		"mieru":         {"name": name, "password": mixedPassword},
 		"trusttunnel":   {"name": name, "password": mixedPassword},
 		"ssh":           {"name": name, "password": mixedPassword},
+		"snell":         {"name": name, "userkey": common.Random(32)},
 		// mtproxy secret is the sole authenticator and MUST be a valid faketls
 		// ('ee') secret or sing-box's mtglib rejects it at startup.
 		"mtproxy": {"name": name, "secret": mtSecret},

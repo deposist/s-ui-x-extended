@@ -189,9 +189,6 @@
       <v-col cols="12" sm="6">
         <v-switch v-model="rule.rule_set_ip_cidr_match_source" color="primary" :label="$t('rule.rulesetMatchSrc')" hide-details></v-switch>
       </v-col>
-      <v-col cols="12" sm="6">
-        <v-switch v-model="rule.rule_set_ip_cidr_accept_empty" color="primary" :label="$t('dns.rule.rulesetAcceptEmpty')" hide-details></v-switch>
-      </v-col>
     </v-row>
     <v-row v-if="optionProcess">
       <v-col cols="12" sm="6" md="4">
@@ -466,11 +463,9 @@ export default {
         if (v) {
           this.$props.rule.rule_set = []
           this.$props.rule.rule_set_ip_cidr_match_source = false
-          this.$props.rule.rule_set_ip_cidr_accept_empty = false
         } else {
           delete this.$props.rule.rule_set
           delete this.$props.rule.rule_set_ip_cidr_match_source
-          delete this.$props.rule.rule_set_ip_cidr_accept_empty
         }
       }
     },

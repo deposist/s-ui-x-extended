@@ -32,7 +32,11 @@ func outboundCoreJSON(db *gorm.DB, row model.Outbound) (json.RawMessage, error) 
 	if row.Type == CoreFailoverType {
 		return assembleCoreFailoverOutboundForCore(db, row)
 	}
-	return row.MarshalJSON()
+	data, err := row.MarshalJSON()
+	if err == nil && row.Type == "call" {
+		return callCoreJSON(data)
+	}
+	return data, err
 }
 
 func assembleCoreFailoverOutboundForCore(db *gorm.DB, row model.Outbound) (json.RawMessage, error) {
@@ -81,6 +85,9 @@ func inboundCoreJSON(s *InboundService, db *gorm.DB, row model.Inbound) (json.Ra
 	inboundJSON, err = sanitizeInboundJSONForCore(row.Type, inboundJSON)
 	if err != nil {
 		return nil, err
+	}
+	if row.Type == "call" {
+		return callCoreJSON(inboundJSON)
 	}
 	return s.addUsers(db, inboundJSON, row.Id, row.Type)
 }

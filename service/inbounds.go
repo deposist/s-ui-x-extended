@@ -235,6 +235,16 @@ func (s *InboundService) saveInboundUpsert(tx *gorm.DB, act string, data json.Ra
 		}
 	}
 
+	if inbound.Type == "snell" {
+		if err := validateSnell(data); err != nil {
+			return nil, err
+		}
+	}
+	if inbound.Type == "call" {
+		if err := validateCallOptions(data, true); err != nil {
+			return nil, err
+		}
+	}
 	if err := ensureSudokuInboundMasterKey(&inbound, act == "new"); err != nil {
 		return nil, err
 	}
@@ -275,6 +285,11 @@ func (s *InboundService) saveInboundUpsert(tx *gorm.DB, act string, data json.Ra
 	groupRefs, err := inboundGroupTagReferences(tx, inbound.Tag)
 	if err != nil {
 		return nil, err
+	}
+	for _, ref := range groupRefs {
+		if ref.Kind == "node inbound" {
+			return controlServiceChange(tx)
+		}
 	}
 	if len(groupRefs) > 0 || inbound.Type == "bond" || inbound.Type == CoreFailoverType {
 		change.needsRestart = true
@@ -393,6 +408,7 @@ var userJSONField = map[string]string{
 	"mieru":         "mieru",
 	"trusttunnel":   "trusttunnel",
 	"ssh":           "ssh",
+	"snell":         "snell",
 	"mtproxy":       "mtproxy",
 }
 
@@ -413,6 +429,7 @@ var allowedUserJSONFields = map[string]struct{}{
 	"mieru":       {},
 	"trusttunnel": {},
 	"ssh":         {},
+	"snell":       {},
 	"mtproxy":     {},
 }
 
@@ -498,7 +515,13 @@ func (s *InboundService) addUsers(db *gorm.DB, inboundJson []byte, inboundId uin
 	if err != nil {
 		return nil, err
 	}
-	inbound["users"] = append(users, managed...)
+	users = append(users, managed...)
+	inbound["users"] = users
+	if inboundType == "snell" {
+		if err := applySnellUsers(inbound, users); err != nil {
+			return nil, err
+		}
+	}
 
 	return json.Marshal(inbound)
 }

@@ -66,12 +66,10 @@
         </v-row>
       </v-card-text>
     </v-card>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
@@ -80,7 +78,7 @@ export default {
     data: { type: Object, required: true },
     fieldHints: { type: Object, default: () => ({}) },
   },
-  components: {InboundAdvanced, FieldHint},
+  components: {FieldHint},
   data() {
     return {
       congestionControllers: ['bbr', 'bbr_standard', 'bbr2', 'bbr2_variant', 'cubic', 'reno'],

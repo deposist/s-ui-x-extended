@@ -46,6 +46,15 @@
         <v-switch v-model="advanced.disable_cache" color="primary" :label="$t('dns.disableCache')" :hint="$t('types.dnsRule.hint.disable_cache')" persistent-hint></v-switch>
       </v-col>
       <v-col cols="12" sm="6" md="4">
+        <v-text-field :model-value="advanced.timeout" :label="$t('rule.timeout')" placeholder="5s"
+          :hint="$t('types.dnsRule.hint.timeout')" persistent-hint
+          @update:model-value="value => value?.trim() ? advanced.timeout = value.trim() : delete advanced.timeout" />
+      </v-col>
+      <v-col cols="12" sm="6" md="4">
+        <v-switch v-model="advanced.disable_optimistic_cache" color="primary"
+          :label="$t('dns.rule.action.disableOptimisticCache')" :hint="$t('types.dnsRule.hint.disable_optimistic_cache')" persistent-hint />
+      </v-col>
+      <v-col cols="12" sm="6" md="4">
         <v-text-field
           v-model.number="rewriteTtl"
           type="number"
@@ -121,7 +130,7 @@ export default {
     rewriteTtl: {
       get(): number | undefined { return this.advanced.rewrite_ttl },
       set(v:number | undefined) {
-        if (typeof v == 'number' && !isNaN(v) && v > 0) this.advanced.rewrite_ttl = v
+        if (typeof v == 'number' && Number.isInteger(v) && v >= 0) this.advanced.rewrite_ttl = v
         else delete this.advanced.rewrite_ttl
       }
     }

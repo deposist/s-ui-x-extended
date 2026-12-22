@@ -372,7 +372,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 			if obj == "clients" {
 				(&NodeService{Runtime: s.runtime()}).projectFleetOrWarn("client save")
 			}
-			s.applyPostCommitCoreChanges(plan)
+			err = s.applyPostCommitCoreChanges(plan)
 		} else {
 			tx.Rollback()
 		}
@@ -521,6 +521,9 @@ func (s *ConfigService) dispatchSave(tx *gorm.DB, obj string, act string, data j
 		return objs, plan, false, nil
 	case "config":
 		if err := ValidateCoreConfigPolicy(data); err != nil {
+			return nil, plan, false, err
+		}
+		if err := core.ParseConfig(data); err != nil {
 			return nil, plan, false, err
 		}
 		changed, err := s.SettingService.ConfigBlobChanged(tx, data)

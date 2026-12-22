@@ -2,12 +2,6 @@
 
 package core
 
-import (
-	"github.com/deposist/s-ui-x-extended/logger"
-	"github.com/sagernet/sing-box/adapter/outbound"
-)
+import "github.com/sagernet/sing-box/adapter/outbound"
 
-func registerNaiveOutbound(registry *outbound.Registry) {
-	// naive outbound is disabled when built without with_naive_outbound tag
-	logger.Error("naive outbound is disabled when built without with_naive_outbound tag")
-}
+func registerNaiveOutbound(*outbound.Registry) {}

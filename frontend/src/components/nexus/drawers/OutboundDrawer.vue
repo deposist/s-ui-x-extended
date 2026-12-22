@@ -96,6 +96,7 @@
       <OutTLS v-if="Object.hasOwn(outbound,'tls') && outbound.type != outTypes.MASQUE" :outbound="outbound" :field-hints="currentFieldHints" />
       <Multiplex v-if="Object.hasOwn(outbound,'multiplex') && outbound.type != outTypes.TrustTunnel" direction="out" :data="outbound" :field-hints="currentFieldHints" />
       <Dial v-if="!NoDial.includes(outbound.type)" :dial="outbound" :field-hints="currentFieldHints" />
+      <CoreOptionsEditor v-model="outbound" scope="Outbound" />
     </form-section>
 
     <form-section icon="lucide:globe" :title="$t('client.external')" :default-open="false">
@@ -112,6 +113,8 @@
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
+import { callError } from '@/utils/callOptions'
 import { OutTypes, createOutbound } from '@/types/outbounds'
 import RandomUtil from '@/plugins/randomUtil'
 import Dial from '@/components/Dial.vue'
@@ -216,7 +219,7 @@ export default {
       // Tag change only in add outbound
       const tag = this.$props.id > 0 ? this.outbound.tag : this.outbound.type + "-" + RandomUtil.randomSeq(3)
       // Use previous data
-      const prevConfig = { id: this.outbound.id, tag: tag, listen: this.outbound.listen, listen_port: this.outbound.listen_port }
+      const prevConfig = { id: this.outbound.id, tag }
       this.outbound = createOutbound(this.outbound.type, prevConfig)
     },
     closeModal() {
@@ -265,6 +268,10 @@ export default {
     // could never target. Empty string means the form is valid.
     saveBlockedReason(): string {
       if (this.outbound == undefined) return this.$t('error.invalidData')
+      if (this.outbound.type === OutTypes.Call) {
+        const issue = callError(this.outbound as Record<string, any>, 'out')
+        if (issue) return this.$t('types.call.' + issue)
+      }
       if (isBlankIdentity(this.outbound.tag)) return this.$t('form.cannotSave.tagRequired')
       if (this.outbound.type === OutTypes.Subscription && !this.subscriptionValid) return this.$t('subscriptionOutbound.selectionRequired')
       if (this.outbound.server_port != null && (this.outbound.server_port > 65535 || this.outbound.server_port < 1)) {
@@ -286,7 +293,7 @@ export default {
       }
     },
   },
-  components: { Subscription, EntityDrawer, FormSection, SettingInfo, Dial, Multiplex, Transport, OutTLS,
+  components: { CoreOptionsEditor, Subscription, EntityDrawer, FormSection, SettingInfo, Dial, Multiplex, Transport, OutTLS,
     Direct, Socks, Http, Shadowsocks, Vmess, Trojan,
     Wireguard, Hysteria, Naive, ShadowTls, Vless, Tuic,
     Hysteria2, AnyTls, Tor, Ssh, Selector, UrlTest, Failover, Block, CoreFailover,

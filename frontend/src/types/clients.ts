@@ -139,6 +139,9 @@ export function shuffleConfigs(configs: Config, key?: string) {
       case "vless":
         configs[k].uuid = RandomUtil.randomUUID()
         break
+      case "snell":
+        configs[k].userkey = RandomUtil.randomShadowsocksPassword(32)
+        break
       case "mtproxy":
         configs[k].secret = randomMtprotoSecret()
         break
@@ -222,6 +225,10 @@ export function randomConfigs(user: string): Config {
     ssh: {
       name: user,
       password: mixedPassword,
+    },
+    snell: {
+      name: user,
+      userkey: RandomUtil.randomShadowsocksPassword(32),
     },
     sudoku: {},
     mtproxy: {

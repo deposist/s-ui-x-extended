@@ -220,6 +220,19 @@
       "notes": "out_json copies NOTHING server-side (host_key* are PRIVATE server keys); user/password merged per-user"
     },
     {
+      "type": "snell",
+      "hasUsers": true,
+      "userField": "snell",
+      "clientDelivery": "json",
+      "outJsonBuilder": "snell",
+      "hasInData": true,
+      "credentialMap": {
+        "userkey": "userkey"
+      },
+      "uiEditor": "Snell",
+      "notes": "Snell v5 accepts v4 clients. A v6 server needs a v6 client. Per-user keys are delivered in JSON subscriptions."
+    },
+    {
       "type": "mtproxy",
       "hasUsers": true,
       "userField": "mtproxy",
@@ -245,7 +258,7 @@
       "skipOutJson": true,
       "buildTag": "with_call",
       "uiEditor": "Call",
-      "notes": "server-side WebRTC bridge (dion/telemost/vk/wbstream); inbound creates a call room, clients join via join_link. No per-user credentials or subscription outbound."
+      "notes": "server-side WebRTC bridge (dion/telemost/vk/wbstream/blink); inbound creates a call room, clients join via join_link. No per-user credentials or subscription outbound."
     },
     {
       "type": "cloudflared",
@@ -291,6 +304,7 @@
     {
       "type": "bond",
       "hasUsers": false,
+      "noListen": true,
       "clientDelivery": "none",
       "skipOutJson": true,
       "uiEditor": "BondInbound",
@@ -299,6 +313,7 @@
     {
       "type": "core-failover",
       "hasUsers": false,
+      "noListen": true,
       "clientDelivery": "none",
       "skipOutJson": true,
       "uiEditor": "CoreFailoverInbound",
@@ -406,7 +421,7 @@
     },
     {
       "type": "snell",
-      "notes": "snell proxy (v4 obfs / v6 mode); the core also registers a snell inbound, the panel exposes the outbound only",
+      "notes": "Snell v4 uses obfuscation options, v6 uses traffic shaping.",
       "clashDelivery": "unsupported"
     },
     {
@@ -526,15 +541,8 @@
       "type": "ssm-api"
     },
     {
-      "type": "derp"
-    },
-    {
-      "type": "ccm",
-      "buildTag": "with_ccm"
-    },
-    {
-      "type": "ocm",
-      "buildTag": "with_ocm"
+      "type": "derp",
+      "buildTag": "with_tailscale"
     },
     {
       "type": "oom-killer",
@@ -571,20 +579,22 @@
       "type": "api"
     },
     {
+      "type": "manager-api",
+      "notes": "HTTP or gRPC access to the controller for external integrations."
+    },
+    {
       "type": "manager",
       "buildTag": "with_manager",
       "experimental": true,
-      "notes": "Fleet controller: squads, nodes, fleet users and the four limiter kinds, backed by its own SQLite or PostgreSQL database. The Nodes section drives it; it is not offered to other editors."
+      "notes": "Fleet controller: squads, nodes, fleet users and the four limiter kinds, backed by its own SQLite or PostgreSQL database. You can use the automatic controller from Nodes or configure one in Services."
     },
     {
       "type": "node",
-      "buildTag": "with_manager",
       "experimental": true,
       "notes": "Fleet member role: accepts users and limiters for the inbounds and limiter outbounds listed in its options."
     },
     {
       "type": "node-manager-api",
-      "buildTag": "with_manager",
       "experimental": true,
       "notes": "Transport between controller and members. Server mode listens for members, client mode dials a controller; TLS is optional but recommended."
     }

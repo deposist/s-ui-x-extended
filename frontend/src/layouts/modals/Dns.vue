@@ -242,6 +242,7 @@
             </div>
           </v-col>
         </v-row>
+        <CoreOptionsEditor v-model="dnsServer" scope="DNSServer" :exclude="['type', 'tag']" />
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -253,6 +254,9 @@
 </template>
 
 <script lang="ts">
+import { loadSchema } from '@/components/coreOptions/catalog'
+import { resolve } from '@/components/coreOptions/schema'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import DialVue from '@/components/Dial.vue' 
 import oTlsVue from '@/components/tls/OutTLS.vue'
 import Headers from '@/components/Headers.vue'
@@ -275,6 +279,15 @@ export default {
       WithoutDial: [DnsTypes.Hosts, DnsTypes.Tailscale, DnsTypes.FakeIP, DnsTypes.Resolved, DnsTypes.Fallback, DnsTypes.SDNS, DnsTypes.DHCP, DnsTypes.MDNS, DnsTypes.OpenVPN, DnsTypes.OpenConnect],
       dnsResolvers,
       dohPaths,
+    }
+  },
+  async created() {
+    try {
+      const doc = await loadSchema()
+      const types = resolve(doc, doc.$defs.DNSServer, {}).choices.find(item => item.key === 'type')?.values
+      if (types) this.dnsTypes = this.dnsTypes.filter(item => types.includes(item.value))
+    } catch {
+      // Older panels have no schema endpoint. Keep the built-in list.
     }
   },
   methods: {
@@ -398,6 +411,6 @@ export default {
       }
     },
   },
-  components: { SettingInfo, DialVue, oTlsVue, Headers }
+  components: { CoreOptionsEditor, SettingInfo, DialVue, oTlsVue, Headers }
 }
 </script>

@@ -1,17 +1,5 @@
 package core
 
-// Ported from shtorm-7/sing-box-extended include/registry.go (tag
-// v1.13.12-extended-2.4.0), adapted to s-ui-x:
-//   - package `core` (not `include`);
-//   - the `Context` helper lives in box.go (kept local), so it is omitted here;
-//   - the centralized fleet-management services (admin_panel, manager,
-//     manager_api, node, node_manager_api) are deliberately NOT registered —
-//     they duplicate s-ui-x's own panel/auth/DB (see PLAN-s-ui-x-extended.md).
-// The build-tag helper functions (registerQUICInbounds, registerMTProxyInbound,
-// registerWireGuardEndpoint, registerProfilerService, ...) are defined in the
-// sibling *.go/*_stub.go files copied from the fork's include/ directory, plus
-// the pre-existing register_naive*.go / register_tailscale*.go.
-
 import (
 	"context"
 
@@ -64,6 +52,7 @@ import (
 	remoteProvider "github.com/sagernet/sing-box/provider/remote"
 	"github.com/sagernet/sing-box/service/api"
 	"github.com/sagernet/sing-box/service/manager"
+	managerAPI "github.com/sagernet/sing-box/service/manager_api"
 	"github.com/sagernet/sing-box/service/node"
 	nodeManagerAPI "github.com/sagernet/sing-box/service/node_manager_api"
 	originca "github.com/sagernet/sing-box/service/origin_ca"
@@ -85,7 +74,7 @@ func InboundRegistry() *inbound.Registry {
 	mixed.RegisterInbound(registry)
 
 	shadowsocks.RegisterInbound(registry)
-	snell.RegisterInbound(registry)
+	registerAccessInbound(registry, C.TypeSnell, snell.NewInbound)
 	registerAccessInbound(registry, C.TypeVMess, vmess.NewInbound)
 	registerAccessInbound(registry, C.TypeTrojan, trojan.NewInbound)
 	naive.RegisterInbound(registry)
@@ -172,7 +161,7 @@ func EndpointRegistry() *endpoint.Registry {
 func ProviderRegistry() *provider.Registry {
 	registry := provider.NewRegistry()
 
-	localProvider.RegisterProviderInline(registry)
+	provider.Register[option.ProviderInlineOptions](registry, C.ProviderTypeInline, newInlineProvider)
 	localProvider.RegisterProviderLocal(registry)
 	remoteProvider.RegisterProvider(registry)
 
@@ -206,23 +195,16 @@ func DNSTransportRegistry() *dns.TransportRegistry {
 func ServiceRegistry() *service.Registry {
 	registry := service.NewRegistry()
 
-	// Centralized fleet management: the panel owns the admin UI, auth, audit and
-	// DB, so admin_panel and manager_api stay unregistered — the panel calls the
-	// typed manager interface in process. manager/node/node_manager_api are
-	// registered for the controller/node roles and are only usable when the
-	// binary is built with -tags with_manager (other builds get an explicit
-	// "not included in this build" error at service start).
 	api.RegisterService(registry)
 	resolved.RegisterService(registry)
 	ssmapi.RegisterService(registry)
 	manager.RegisterService(registry)
+	managerAPI.RegisterService(registry)
 	node.RegisterService(registry)
 	nodeManagerAPI.RegisterService(registry)
 
 	registerQUICServices(registry)
 	registerDERPService(registry)
-	registerCCMService(registry)
-	registerOCMService(registry)
 	registerOOMKillerService(registry)
 	registerProfilerService(registry)
 	registerUSBIPServices(registry)

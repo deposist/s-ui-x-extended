@@ -176,12 +176,20 @@ func scanEndpointRowsForTag(rows []model.Endpoint, tag string, excludeId uint) [
 	return refs
 }
 
-// scanServiceRowsForOutboundDetour finds services (e.g. ccm/ocm) dialing
+// scanServiceRowsForOutboundDetour finds services (e.g. usbip-client) dialing
 // through the tag via detour - their dialer is built at service construction.
 func scanServiceRowsForOutboundDetour(rows []model.Service, tag string) []TagReference {
 	var refs []TagReference
 	for _, row := range rows {
 		opts := optionsMapOf(row.Options)
+		if row.Type == "node" {
+			for field, typ := range nodeLimiters {
+				members, _ := opts[field].([]any)
+				if containsTag(members, tag) {
+					refs = append(refs, TagReference{Kind: typ, Locator: fmt.Sprintf("node %q (%s)", row.Tag, field)})
+				}
+			}
+		}
 		if detour, _ := opts["detour"].(string); detour == tag {
 			refs = append(refs, TagReference{
 				Kind:    "service detour",

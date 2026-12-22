@@ -5,13 +5,11 @@
         <Network :data="inbound" :field-hints="fieldHints" />
       </v-col>
     </v-row>
-    <InboundAdvanced :data="inbound" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import Network from '@/components/Network.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: ['inbound', 'fieldHints'],
@@ -19,6 +17,6 @@ export default {
     return {
     }
   },
-  components: {Network, InboundAdvanced}
+  components: {Network}
 }
 </script>

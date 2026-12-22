@@ -94,13 +94,11 @@
         </v-row>
       </v-card-text>
     </v-card>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import { sudokuHttpMaskMode } from '@/types/recommended'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: {
@@ -108,7 +106,6 @@ export default {
     data: { type: Object, required: true },
     fieldHints: { type: Object, default: () => ({}) },
   },
-  components: {InboundAdvanced},
   data() {
     return {
       tableTypes: ['prefer_ascii', 'prefer_entropy', 'up_ascii_down_entropy', 'up_entropy_down_ascii'],

@@ -1,0 +1,12 @@
+{
+  "inbounds": [
+    "anytls", "http", "hysteria", "hysteria2", "mixed", "mtproxy", "naive",
+    "socks", "trojan", "trusttunnel", "tuic", "vless", "vmess", "ssh"
+  ],
+  "limiters": {
+    "connection_limiters": "connection-limiter",
+    "bandwidth_limiters": "bandwidth-limiter",
+    "rate_limiters": "rate-limiter",
+    "traffic_limiters": "traffic-limiter"
+  }
+}

@@ -2,11 +2,13 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/deposist/s-ui-x-extended/core/capabilities"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
 )
@@ -206,16 +208,19 @@ func TestConfigSaveEndpointsEditWithDetourReferenceRestartsCore(t *testing.T) {
 
 	before := coreInstance.GetInstance()
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
-	if _, err := configService.Save("endpoints", "edit", endpointPayload(endpoint.Id, "wg-detour-ref", 1400), "", "admin", "example.com"); err != nil {
-		t.Fatal(err)
+	_, err := configService.Save("endpoints", "edit", endpointPayload(endpoint.Id, "wg-detour-ref", 1400), "", "admin", "example.com")
+	tags := capabilities.BuildTags()
+	if tags["with_wireguard"] && tags["with_gvisor"] {
+		if err != nil || !coreInstance.IsRunning() {
+			t.Fatalf("WireGuard restart failed: %v", err)
+		}
+	} else if !errors.Is(err, ErrCoreApplyFailed) || coreInstance.IsRunning() {
+		t.Fatalf("a build without userspace WireGuard should report a failed apply, got %v", err)
 	}
 
 	if len(recorder.ops) != 0 {
 		t.Fatalf("eagerly referenced endpoint edit must not hot-reload, got ops %v", recorder.ops)
 	}
-	// Only the restart decision is asserted here: a local test build without
-	// with_gvisor cannot actually run a netstack WireGuard endpoint, so the
-	// rebuilt core may legitimately fail to come back up in this environment.
 	if coreInstance.GetInstance() == before {
 		t.Fatal("eagerly referenced endpoint edit must restart the core")
 	}

@@ -669,6 +669,14 @@ func backfillClientProtocol(config json.RawMessage, inboundType string, clientNa
 	}
 
 	if existing, exists := cfg[field]; exists && existing != nil {
+		if field == "snell" {
+			if key, _ := existing["userkey"].(string); key == "" {
+				existing["userkey"] = common.Random(32)
+				existing["name"] = clientName
+				encoded, err := json.MarshalIndent(cfg, "", "  ")
+				return encoded, true, err
+			}
+		}
 		// Existing block: only supplement a missing/empty password for protocols
 		// whose credential model requires one (trusttunnel, mieru). Other fields
 		// (name, uuid, key) are left untouched to avoid clobbering admin edits.
@@ -736,6 +744,8 @@ func backfillClientProtocol(config json.RawMessage, inboundType string, clientNa
 		newObj["uuid"] = u.String()
 	case "hysteria":
 		newObj = map[string]any{"name": clientName, "auth_str": mixedPassword}
+	case "snell":
+		newObj = map[string]any{"name": clientName, "userkey": common.Random(32)}
 	case "mtproxy":
 		mtSecret, err := randomMTProtoSecret()
 		if err != nil {

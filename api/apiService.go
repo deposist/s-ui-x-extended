@@ -235,7 +235,14 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 }
 
 func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
+	return a.loadPartialData(c, objs, false)
+}
+
+func (a *ApiService) loadPartialData(c *gin.Context, objs []string, applyFailed bool) error {
 	data := make(map[string]interface{}, 0)
+	if applyFailed {
+		data["coreApplyFailed"] = true
+	}
 	id := c.Query("id")
 
 	for _, obj := range objs {
@@ -382,6 +389,14 @@ func (a *ApiService) GetStatus(c *gin.Context) {
 func (a *ApiService) GetOnlines(c *gin.Context) {
 	onlines, err := a.StatsService.GetOnlines()
 	jsonObj(c, onlines, err)
+}
+
+func (a *ApiService) GetCoreSchema(c *gin.Context) {
+	if !a.requireTokenScopeAny(c, "config-schema", "admin", "read", "write") {
+		return
+	}
+	doc, err := core.ConfigSchema()
+	jsonObj(c, doc, err)
 }
 
 func (a *ApiService) GetCapabilities(c *gin.Context) {
@@ -728,7 +743,8 @@ func (a *ApiService) Save(c *gin.Context, loginUser string) {
 
 	subscriptionPathBefore := a.subscriptionPathSnapshot(obj, data)
 	objs, err := a.ConfigService.Save(obj, act, json.RawMessage(data), initUsers, loginUser, hostname)
-	if err != nil {
+	applyFailed := errors.Is(err, service.ErrCoreApplyFailed)
+	if err != nil && !applyFailed {
 		if dedupKey != "" {
 			saveDedup.release(dedupKey)
 		}
@@ -750,8 +766,8 @@ func (a *ApiService) Save(c *gin.Context, loginUser string) {
 		jsonMsg(c, "save", err)
 		return
 	}
-	// Save (incl. any synchronous core restart) succeeded and the row is
-	// committed; keep deduplicating an identical resubmit for the window.
+	// The transaction committed even if the runtime could not apply the
+	// change. Keep deduplicating resubmits and return the saved records.
 	if dedupKey != "" {
 		saveDedup.complete(dedupKey, time.Now().UnixNano())
 	}
@@ -761,7 +777,7 @@ func (a *ApiService) Save(c *gin.Context, loginUser string) {
 		})
 	}
 	a.auditSubscriptionPathChanges(c, loginUser, subscriptionPathBefore)
-	err = a.LoadPartialData(c, objs)
+	err = a.loadPartialData(c, objs, applyFailed)
 	if err != nil {
 		jsonMsg(c, obj, err)
 	}

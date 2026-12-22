@@ -74,13 +74,11 @@
         </v-row>
       </v-card>
     </template>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import Network from '@/components/Network.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: ['direction', 'data', 'fieldHints'],
@@ -144,6 +142,6 @@ export default {
       delete fallbacks[oldKey]
     }
   },
-  components: {Network, InboundAdvanced}
+  components: {Network}
 }
 </script>

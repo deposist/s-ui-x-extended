@@ -109,6 +109,7 @@
               <OutTLS v-if="Object.hasOwn(outbound,'tls') && ![outTypes.MASQUE].includes(outbound.type)" :outbound="outbound" :field-hints="currentFieldHints" />
               <Multiplex v-if="Object.hasOwn(outbound,'multiplex') && outbound.type != outTypes.TrustTunnel" direction="out" :data="outbound" :field-hints="currentFieldHints" />
               <Dial v-if="!NoDial.includes(outbound.type)" :dial="outbound" :field-hints="currentFieldHints" />
+              <CoreOptionsEditor v-model="outbound" scope="Outbound" />
             </v-window-item>
             <v-window-item value="t2">
               <v-row>
@@ -136,7 +137,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
-          :disabled="loading || (outbound.type === outTypes.Subscription && !subscriptionValid)"
+          :disabled="loading || invalidCall || (outbound.type === outTypes.Subscription && !subscriptionValid)"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -147,8 +148,10 @@
 </template>
 
 <script lang="ts">
+import { callError } from '@/utils/callOptions'
 import { OutTypes, createOutbound } from '@/types/outbounds'
 import RandomUtil from '@/plugins/randomUtil'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import Dial from '@/components/Dial.vue'
 import Multiplex from '@/components/Multiplex.vue'
 import Transport from '@/components/Transport.vue'
@@ -252,7 +255,7 @@ export default {
       // Tag change only in add outbound
       const tag = this.$props.id > 0 ? this.outbound.tag : this.outbound.type + "-" + RandomUtil.randomSeq(3)
       // Use previous data
-      const prevConfig = { id: this.outbound.id, tag: tag, listen: this.outbound.listen, listen_port: this.outbound.listen_port }
+      const prevConfig = { id: this.outbound.id, tag }
       this.outbound = createOutbound(this.outbound.type, prevConfig)
     },
     closeModal() {
@@ -262,7 +265,7 @@ export default {
     async saveChanges() {
       // Guard against double-submit (button is also :disabled while loading).
       if (!this.$props.visible || this.loading) return
-      if (this.outbound.type === OutTypes.Subscription && !this.subscriptionValid) return
+      if (this.invalidCall || (this.outbound.type === OutTypes.Subscription && !this.subscriptionValid)) return
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("outbound",this.$props.id, this.outbound.tag)
       if (isDuplicatedTag) return
@@ -291,6 +294,9 @@ export default {
     }
   },
   computed: {
+    invalidCall(): boolean {
+      return this.outbound.type === OutTypes.Call && !!callError(this.outbound as Record<string, any>, 'out')
+    },
     outTypeItems() {
       return capabilityTypeItems(this.outTypes, this.capabilityRows).map(item => item.value === OutTypes.Subscription ? { ...item, title: this.$t('subscriptionOutbound.name') } : item)
     },
@@ -308,7 +314,7 @@ export default {
       }
     },
   },
-  components: { Subscription, SettingInfo, Dial, Multiplex, Transport, OutTLS,
+  components: { CoreOptionsEditor, Subscription, SettingInfo, Dial, Multiplex, Transport, OutTLS,
     Direct, Socks, Http, Shadowsocks, Vmess, Trojan,
     Wireguard, Hysteria, Naive, ShadowTls, Vless, Tuic,
     Hysteria2, AnyTls, Tor, Ssh, Mieru, Sudoku, TrustTunnel, Call, Masque, Parser, Selector, UrlTest, Bond, Failover, Block, CoreFailover, Fallback,

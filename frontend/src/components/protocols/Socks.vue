@@ -33,7 +33,6 @@
           <UoT :data="data" />
         </v-col>
       </v-row>
-      <InboundAdvanced :data="data" :field-hints="fieldHints" />
     </template>
     <template v-else>
       <v-alert type="info" variant="tonal" density="compact">
@@ -46,7 +45,6 @@
 <script lang="ts">
 import Network from '@/components/Network.vue'
 import UoT from '@/components/UoT.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: {
@@ -67,6 +65,6 @@ export default {
       set(v:string) { this.data.password = v.length > 0 ? v : undefined },
     },
   },
-  components: {Network, UoT, InboundAdvanced}
+  components: {Network, UoT}
 }
 </script>

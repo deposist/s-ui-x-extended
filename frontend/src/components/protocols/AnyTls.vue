@@ -75,17 +75,15 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
   props: ['data', 'direction', 'fieldHints'],
-  components: {InboundAdvanced, FieldHint},
+  components: {FieldHint},
   data() {
     return {}
   },

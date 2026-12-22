@@ -54,7 +54,7 @@ func TestMigrateLegacyInboundRuleActionFieldsMovesOptionsToRouteRules(t *testing
 	db := openLegacyInboundMigrationTestDB(t)
 	createLegacyInboundMigrationTables(t, db)
 	config := `{"route":{"rules":[{"action":"sniff"},{"protocol":["dns"],"action":"hijack-dns"}]}}`
-	options := `{"listen":"::","listen_port":443,"sniff":true,"sniff_override_destination":true,"sniff_timeout":"1s","domain_strategy":"prefer_ipv4","udp_disable_domain_unmapping":true,"proxy_protocol":true}`
+	options := `{"listen":"::","listen_port":443,"sniff":true,"sniff_override_destination":true,"sniff_timeout":"1s","domain_strategy":"prefer_ipv4","udp_disable_domain_unmapping":true,"proxy_protocol":true,"proxy_protocol_accept_no_header":true}`
 	if err := db.Exec("INSERT INTO settings(key, value) VALUES(?, ?)", "config", config).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -76,12 +76,12 @@ func TestMigrateLegacyInboundRuleActionFieldsMovesOptionsToRouteRules(t *testing
 	if err := json.Unmarshal([]byte(storedOptions), &optionsMap); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy", "udp_disable_domain_unmapping"} {
+	for _, key := range []string{"sniff", "sniff_override_destination", "sniff_timeout", "domain_strategy", "udp_disable_domain_unmapping", "proxy_protocol", "proxy_protocol_accept_no_header"} {
 		if _, ok := optionsMap[key]; ok {
 			t.Fatalf("legacy key %s was not removed from inbound options: %s", key, storedOptions)
 		}
 	}
-	if optionsMap["proxy_protocol"] != true {
+	if optionsMap["listen"] != "::" || optionsMap["listen_port"] != float64(443) {
 		t.Fatalf("non-legacy inbound option was not preserved: %s", storedOptions)
 	}
 

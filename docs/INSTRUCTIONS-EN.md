@@ -20,7 +20,6 @@ This comprehensive guide details the architecture, parameters, and operational l
    * [resolved](#resolved)
    * [ssm-api](#ssm-api)
    * [derp](#derp)
-   * [ocm / ccm](#ocm-ccm)
    * [oom-killer](#oom-killer)
    * [profiler](#profiler)
 7. [TLS Settings](#7-tls-settings)
@@ -70,7 +69,6 @@ This comprehensive guide details the architecture, parameters, and operational l
     * [resolved](#resolved-1)
     * [ssm-api](#ssm-api-1)
     * [derp](#derp-1)
-    * [ccm / ocm](#ccm-ocm)
     * [oom-killer](#oom-killer-1)
     * [profiler](#profiler-1)
 23. [Detailed TLS Settings Configuration Procedures](#23-detailed-tls-settings-configuration-procedures)
@@ -427,10 +425,6 @@ Runs an integrated Designated Encrypted Relay for Packets (DERP) node.
 *   **Parameters:**
     *   `Port`: Service port.
     *   `STUN Port`: STUN query port (usually UDP `3478`).
-
-### ocm / ccm
-
-These optional services handle API requests for Codex (`ocm`) and Claude Code (`ccm`). To manage remote servers, open **Proxy → Nodes → Panel pairing and roles**. See the [Master and Slave setup guide](../README.md#nodes-master-and-slave).
 
 ### oom-killer
 Host memory safeguard.
@@ -1017,10 +1011,6 @@ Integrated Services expand core sing-box features.
 2.  Input configuration parameters:
     *   `Port`: Input incoming requests TCP port.
     *   `STUN Port`: Input UDP STUN port (defaults to `3478`).
-
-### ccm / ocm
-
-If your build includes the service, choose `ccm` or `ocm` under **Services**. Set the listen address and port, the credentials path and the users allowed to connect. The usage file is optional. To pair panels, follow the [Nodes instructions](../README.md#nodes-master-and-slave).
 
 ### oom-killer
 1.  Add a new service with type `oom-killer`.

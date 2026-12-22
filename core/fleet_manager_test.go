@@ -3,6 +3,8 @@
 package core
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -87,5 +89,46 @@ func TestWithFleetManagerErrorsWithoutManager(t *testing.T) {
 	err := core.WithFleetManager(func(CM.Manager) error { return nil })
 	if err == nil {
 		t.Fatal("expected an error when no manager service is running")
+	}
+}
+
+func TestWithFleetManagerDispatchesOnce(t *testing.T) {
+	for _, test := range []struct {
+		name, locals string
+		wantCalls    int
+	}{
+		{"local plus API clients", `{"type":"manager","tag":"local","database":{"driver":"sqlite","dsn":%q}},`, 1},
+		{"ambiguous remote clients", "", 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			locals := ""
+			if test.locals != "" {
+				locals = fmt.Sprintf(test.locals, fleetTempDB(t, "local.db"))
+			}
+			config := `{"log":{"disabled":true},"services":[` + locals + `
+   {"type":"manager-api","tag":"one","api_type":"client","protocol_type":"http","server":"127.0.0.1","server_port":1,"api_key":"test-only"},
+   {"type":"manager-api","tag":"two","api_type":"client","protocol_type":"http","server":"127.0.0.1","server_port":2,"api_key":"test-only"}
+  ]}`
+			instance := NewCore()
+			if err := instance.Start([]byte(config)); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := instance.Stop(); err != nil {
+					t.Error(err)
+				}
+			}()
+			calls := 0
+			err := instance.WithFleetManager(func(manager CM.Manager) error {
+				calls++
+				if tag := manager.(interface{ Tag() string }).Tag(); tag != "local" {
+					t.Errorf("called unrelated controller %q", tag)
+				}
+				return nil
+			})
+			if calls != test.wantCalls || (test.wantCalls == 1 && err != nil) || (test.wantCalls == 0 && !errors.Is(err, ErrFleetUnavailable)) {
+				t.Fatalf("calls=%d, err=%v", calls, err)
+			}
+		})
 	}
 }

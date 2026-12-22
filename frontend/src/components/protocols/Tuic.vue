@@ -65,14 +65,12 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
     <QUICOptions :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
 <script lang="ts">
 import Network from '@/components/Network.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 import QUICOptions from '@/components/protocols/QUICOptions.vue'
 
@@ -95,6 +93,6 @@ export default {
       set(newValue:number) { this.$props.data.heartbeat = newValue ? newValue + 's' : '' }
     }
   },
-  components: {Network, InboundAdvanced, FieldHint, QUICOptions }
+  components: {Network, FieldHint, QUICOptions }
 }
 </script>

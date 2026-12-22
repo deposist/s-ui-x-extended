@@ -121,6 +121,9 @@ func covParseStructs(dir string) (map[string]covGoStruct, error) {
 				}
 				info := covGoStruct{}
 				for _, f := range st.Fields.List {
+					if f.Tag != nil && reflect.StructTag(strings.Trim(f.Tag.Value, "`")).Get("schema") == "omit" {
+						continue
+					}
 					typeName := covExprString(f.Type)
 					if len(f.Names) == 0 {
 						info.Fields = append(info.Fields, covGoField{GoType: typeName, Embedded: true})
@@ -397,6 +400,14 @@ func TestOptionCoverageNoMissingFields(t *testing.T) {
 			tsInterfaces = providerTS
 		case "svc":
 			tsInterfaces = serviceTS
+		}
+		if _, ok := goStructs[m.GoStruct]; !ok {
+			t.Errorf("no core options found for %s", m.GoStruct)
+			continue
+		}
+		if _, ok := tsInterfaces[m.TSInterface]; !ok {
+			t.Errorf("no %s interface found for %s", m.Context, m.TSInterface)
+			continue
 		}
 		goFields := covFlatFields(m.GoStruct, goStructs)
 		tsFields := covFlatTS(m.TSInterface, tsInterfaces, map[string]bool{})

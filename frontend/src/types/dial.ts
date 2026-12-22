@@ -1,5 +1,7 @@
 export type DomainResolveOptions = string | {
   server: string
+  timeout?: string
+  disable_optimistic_cache?: boolean
   strategy?: '' | 'prefer_ipv4' | 'prefer_ipv6' | 'ipv4_only' | 'ipv6_only'
   disable_cache?: boolean
   rewrite_ttl?: number
@@ -13,7 +15,7 @@ export interface Dial {
   inet6_bind_address?: string
   bind_address_no_port?: boolean
   protect_path?: string
-  routing_mark?: number
+  routing_mark?: number | string
   reuse_addr?: boolean
   netns?: string
   connect_timeout?: string
@@ -28,5 +30,4 @@ export interface Dial {
   disable_tcp_keep_alive?: boolean
   tcp_keep_alive?: string
   tcp_keep_alive_interval?: string
-  domain_strategy?: string
 }

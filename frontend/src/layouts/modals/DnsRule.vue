@@ -120,22 +120,9 @@
                 </template>
               </v-select>
             </v-col>
-            <v-col cols="12" sm="6" md="4">
-              <v-select
-                v-model="ruleData.strategy"
-                :items="strategies"
-                :label="$t('rule.strategy')"
-                clearable
-                @click:clear="delete ruleData.strategy"
-                hide-details>
-                <template #append-inner>
-                  <SettingInfo v-if="fieldHint('strategy')" :text="fieldHint('strategy')" />
-                </template>
-              </v-select>
-            </v-col>
           </v-row>
-          <v-row v-if="ruleData.action == 'evaluate'">
-            <v-col cols="12" sm="6" md="4">
+          <v-row v-if="['route', 'evaluate'].includes(ruleData.action)">
+            <v-col v-if="ruleData.action === 'evaluate'" cols="12" sm="6" md="4">
               <v-text-field v-model="ruleData.tag" :label="$t('objects.tag')" hide-details clearable @click:clear="delete ruleData.tag"></v-text-field>
             </v-col>
             <v-col cols="12" sm="6" md="4">
@@ -288,6 +275,7 @@
             </v-card-actions>
           </v-card>
         </v-dialog>
+        <CoreOptionsEditor v-model="ruleData" scope="DNSRuleAction" :exclude="['action']" />
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -313,6 +301,7 @@
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { logicalDnsRule, dnsRule, actionDnsRuleKeys } from '@/types/dns'
 import RuleOptions from '@/components/DnsRule.vue'
 import DnsRuleNode from '@/components/rules/DnsRuleNode.vue'
@@ -351,12 +340,6 @@ export default {
         { title: i18n.global.t('dns.rule.action.reject'), value: 'reject'},
         { title: i18n.global.t('dns.rule.action.predefined'), value: 'predefined'},
       ],
-      strategies: [
-        { title: 'Prefer IPv4', value: 'prefer_ipv4' },
-        { title: 'Prefer IPv6', value: 'prefer_ipv6' },
-        { title: 'IPv4 Only', value: 'ipv4_only' },
-        { title: 'IPv6 Only', value: 'ipv6_only' },
-      ],
       predefinedRcode: [
         { title: i18n.global.t('dns.rule.action.rcodes.noError'), value: 'NOERROR' },
         { title: i18n.global.t('dns.rule.action.rcodes.formerr'), value: 'FORMERR' },
@@ -383,7 +366,8 @@ export default {
       this.conditionIssues = []
       if (this.$props.index != -1) {
         const newData = JSON.parse(this.$props.data)
-        if (newData.type) {
+        newData.action ||= 'route'
+        if (newData.type === 'logical') {
           this.ruleData = newData
         } else {
           this.ruleData = {
@@ -391,6 +375,7 @@ export default {
             mode: 'and',
             rules: <dnsRule[]>[{}],
           }
+          delete newData.type
           Object.keys(newData).forEach(key => {
             if (actionDnsRuleKeys.includes(key)) {
               this.ruleData[key] = newData[key]
@@ -428,44 +413,24 @@ export default {
 
       // Filter action data
       switch (newRule.action){
-        case 'route':
-          newRule.server = this.ruleData.server
-          newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
-          newRule.disable_cache = this.ruleData.disable_cache? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
-          newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-          newRule.race = this.ruleData.race ? true : undefined
-          newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
-          newRule.disable_optimistic_cache = this.ruleData.disable_optimistic_cache ? true : undefined
-          newRule.remove_client_subnet = this.ruleData.remove_client_subnet ? true : undefined
-          break
-        case 'evaluate':
-          // evaluate shares the route action options plus a result tag; dropping
-          // server here would silently break migrated evaluate+match_response pairs.
-          newRule.server = this.ruleData.server
-          newRule.tag = this.ruleData.tag?.length > 0 ? this.ruleData.tag : undefined
-          newRule.speculative = this.ruleData.speculative? true : undefined
-          newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
-          newRule.disable_cache = this.ruleData.disable_cache? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
-          newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-          newRule.race = this.ruleData.race ? true : undefined
-          newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
-          newRule.disable_optimistic_cache = this.ruleData.disable_optimistic_cache ? true : undefined
-          newRule.remove_client_subnet = this.ruleData.remove_client_subnet ? true : undefined
-          break
         case 'respond':
-          // respond carries no options beyond the shared race flag.
-          newRule.race = this.ruleData.race ? true : undefined
+          newRule.race = this.ruleData.race || undefined
           break
+        case 'route':
+        case 'evaluate':
         case 'route-options':
-          newRule.disable_cache = this.ruleData.disable_cache? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
-          newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-          newRule.race = this.ruleData.race ? true : undefined
-          newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
-          newRule.disable_optimistic_cache = this.ruleData.disable_optimistic_cache ? true : undefined
-          newRule.remove_client_subnet = this.ruleData.remove_client_subnet ? true : undefined
+          if (newRule.action !== 'route-options') {
+            newRule.server = this.ruleData.server
+            newRule.speculative = this.ruleData.speculative || undefined
+          }
+          if (newRule.action === 'evaluate') newRule.tag = this.ruleData.tag || undefined
+          newRule.disable_cache = this.ruleData.disable_cache || undefined
+          newRule.rewrite_ttl = typeof this.ruleData.rewrite_ttl === 'number' ? this.ruleData.rewrite_ttl : undefined
+          newRule.client_subnet = this.ruleData.client_subnet || undefined
+          newRule.race = this.ruleData.race || undefined
+          newRule.timeout = this.ruleData.timeout || undefined
+          newRule.disable_optimistic_cache = this.ruleData.disable_optimistic_cache || undefined
+          newRule.remove_client_subnet = this.ruleData.remove_client_subnet || undefined
           break
         case 'reject':
           newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
@@ -598,7 +563,7 @@ export default {
       }
     },
   },
-  components: { SettingInfo, RuleOptions, DnsRuleNode }
+  components: { CoreOptionsEditor, SettingInfo, RuleOptions, DnsRuleNode }
 }
 
 </script>

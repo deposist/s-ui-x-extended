@@ -72,7 +72,8 @@ interface RouteRuleSet {
   format: string
   path?: string
   url?: string
-  download_detour?: string
+  initial_path?: string
+  http_client?: string | HttpClient
   update_interval?: string
 }
 

@@ -37,6 +37,7 @@ var legacyUserJSONField = map[string]string{
 	"mieru":         "mieru",
 	"trusttunnel":   "trusttunnel",
 	"ssh":           "ssh",
+	"snell":         "snell",
 	"mtproxy":       "mtproxy",
 }
 
@@ -58,6 +59,7 @@ var legacyAllowedUserJSONFields = map[string]struct{}{
 	"mieru":       {},
 	"trusttunnel": {},
 	"ssh":         {},
+	"snell":       {},
 	"mtproxy":     {},
 }
 
@@ -140,7 +142,7 @@ func TestOutJSONBuildersMatchesLegacy(t *testing.T) {
 		"hysteria": "hysteria", "hysteria2": "hysteria2", "tuic": "tuic",
 		"vless": "vless", "trojan": "trojan", "vmess": "vmess", "naive": "naive",
 		// Phase 1: extended protocols now run dedicated JSON builders.
-		"mieru": "mieru", "sudoku": "sudoku", "trusttunnel": "trusttunnel", "ssh": "ssh",
+		"mieru": "mieru", "sudoku": "sudoku", "trusttunnel": "trusttunnel", "ssh": "ssh", "snell": "snell",
 		// mtproxy stays wiped (no sing-box outbound; Telegram-only, Phase 2).
 		"mtproxy": "",
 		// early-return types still appear with empty builder (never reached)

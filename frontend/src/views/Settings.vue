@@ -631,6 +631,7 @@
       </v-window-item>
 
       <v-window-item value="t6">
+        <CoreOptionsEditor v-model="appConfig" />
         <!-- Basics layout -->
         <v-row class="settings-grid align-stretch" v-if="nexus">
           <!-- Log & NTP -->
@@ -1527,6 +1528,7 @@ import SettingsGuide from '@/components/settings/SettingsGuide.vue'
 import { focusSetting, panelSections as sections, type GuideEntry } from './settingsGuide'
 import Dial from '@/components/Dial.vue'
 import ConfigCollection from '@/components/ConfigCollection.vue'
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { panelChanges, panelDefaults, panelErrors, panelTabForField, restartKeys, selectPanelSettings } from './panelSettings'
 import { push } from 'notivue'
 import { Config, Ntp } from '@/types/config'

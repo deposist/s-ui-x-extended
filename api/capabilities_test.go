@@ -61,3 +61,22 @@ func TestGetCapabilitiesReturnsSafeAdminView(t *testing.T) {
 		}
 	}
 }
+
+func TestGetCoreSchema(t *testing.T) {
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/config/schema", nil)
+	(&ApiService{}).GetCoreSchema(c)
+	var env struct {
+		Success bool `json:"success"`
+		Obj     struct {
+			Defs map[string]json.RawMessage `json:"$defs"`
+		} `json:"obj"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusOK || !env.Success || len(env.Obj.Defs["Service"]) == 0 || len(env.Obj.Defs["Rule"]) == 0 {
+		t.Fatalf("schema status %d, success %t, definitions %d", w.Code, env.Success, len(env.Obj.Defs))
+	}
+}

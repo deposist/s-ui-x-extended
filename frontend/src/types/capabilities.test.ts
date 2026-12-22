@@ -17,10 +17,10 @@ import {
 // generated capabilities.ts reproduces them (set-wise; the lists are used as
 // .includes() membership tests so order is irrelevant). Update deliberately when
 // a later phase changes a capability.
-const legacyInboundWithUsers = ['mixed', 'socks', 'http', 'shadowsocks', 'vmess', 'trojan', 'naive', 'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'mieru', 'trusttunnel', 'ssh', 'mtproxy']
+const legacyInboundWithUsers = ['mixed', 'socks', 'http', 'shadowsocks', 'vmess', 'trojan', 'naive', 'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'mieru', 'trusttunnel', 'ssh', 'snell', 'mtproxy']
 // Phase 1 added mieru/sudoku/trusttunnel/ssh: their out_json editor is now shown
 // (clientDelivery flipped to json). The other lists are unchanged from Phase 0.
-const legacyHasInData = ['socks', 'http', 'mixed', 'shadowsocks', 'vmess', 'shadowtls', 'trojan', 'hysteria', 'vless', 'anytls', 'tuic', 'hysteria2', 'naive', 'mieru', 'sudoku', 'trusttunnel', 'ssh']
+const legacyHasInData = ['socks', 'http', 'mixed', 'shadowsocks', 'vmess', 'shadowtls', 'trojan', 'hysteria', 'vless', 'anytls', 'tuic', 'hysteria2', 'naive', 'mieru', 'sudoku', 'trusttunnel', 'ssh', 'snell']
 const legacyHasTls = ['http', 'vmess', 'trojan', 'naive', 'hysteria', 'tuic', 'hysteria2', 'vless', 'anytls', 'trusttunnel']
 const legacyMuxAvailable = ['vless', 'vmess', 'trojan', 'shadowsocks']
 // Phase 1 added mieru/sudoku/trusttunnel/ssh; trusttunnel is now onlyTls too

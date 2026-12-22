@@ -72,11 +72,22 @@ func inboundTagReferences(tx *gorm.DB, tag string) ([]TagReference, error) {
 }
 
 func inboundGroupTagReferences(tx *gorm.DB, tag string) ([]TagReference, error) {
+	var nodes []model.Service
+	if err := tx.Select("type", "tag", "options").Where("type = ?", "node").Find(&nodes).Error; err != nil {
+		return nil, err
+	}
 	var rows []model.Inbound
 	if err := tx.Model(model.Inbound{}).Select("type", "tag", "options").Where("type IN ?", []string{"bond", CoreFailoverType}).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	return scanInboundGroupsForTag(rows, tag), nil
+	refs := scanInboundGroupsForTag(rows, tag)
+	for _, row := range nodes {
+		inbounds, _ := optionsMapOf(row.Options)["inbounds"].([]any)
+		if containsTag(inbounds, tag) {
+			refs = append(refs, TagReference{Kind: "node inbound", Locator: "node " + row.Tag + " (inbounds)"})
+		}
+	}
+	return refs, nil
 }
 
 // ssmCascadeServiceIds lists ssm-api services that must be recreated after the

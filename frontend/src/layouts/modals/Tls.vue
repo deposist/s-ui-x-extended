@@ -412,6 +412,8 @@
         </v-card>
         <AcmeVue :tls="inTls" />
         <EchVue :iTls="inTls" :oTls="outTls" />
+        <CoreOptionsEditor v-model="tls.server" scope="InboundTLSOptions" :title="$t('types.coreOptions.serverTLS')" />
+        <CoreOptionsEditor v-model="tls.client" scope="OutboundTLSOptions" :title="$t('types.coreOptions.clientTLS')" />
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -436,6 +438,7 @@
 </template>
 
 <script lang="ts">
+import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
 import { tls, iTls, defaultInTls, oTls, defaultOutTls } from '@/types/tls'
 import AcmeVue from '@/components/tls/Acme.vue'
 import EchVue from '@/components/tls/Ech.vue'
@@ -785,6 +788,6 @@ export default {
       }
     },
   },
-  components: { SettingInfo, AcmeVue, EchVue }
+  components: { CoreOptionsEditor, SettingInfo, AcmeVue, EchVue }
 }
 </script>

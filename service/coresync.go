@@ -1,8 +1,14 @@
 package service
 
 import (
+	"errors"
+
 	"github.com/deposist/s-ui-x-extended/logger"
 )
+
+// ErrCoreApplyFailed means the rows and change marker were committed, but
+// the running core could not be synchronized. Retrying a create is unsafe.
+var ErrCoreApplyFailed = errors.New("configuration saved but the core could not apply it")
 
 // postCommitCorePlan describes how to bring the running core in sync with the
 // configuration that was just committed: either a full restart, or per-object
@@ -93,56 +99,45 @@ func (p *postCommitCorePlan) mergeEndpointChange(change *entityCoreChange) {
 // The whole apply runs as one exclusive restart-manager section, so it cannot
 // interleave with a user-initiated restart or the cron core starter, and it is
 // never silently skipped.
-func (s *ConfigService) applyPostCommitCoreChanges(plan postCommitCorePlan) {
+func (s *ConfigService) applyPostCommitCoreChanges(plan postCommitCorePlan) error {
 	if s.coreInstance() == nil {
-		return
+		return nil
 	}
 	manager := s.runtime().restart()
 	if manager == nil {
 		logger.Warning("sing-box post-save sync skipped: restart manager not initialized")
-		return
+		return ErrCoreApplyFailed
 	}
-	_ = manager.runBlocking(func() error {
-		s.applyPostCommitCoreChangesLocked(plan)
-		return nil
-	})
+	err := manager.runBlocking(func() error { return s.applyPostCommitCoreChangesLocked(plan) })
+	if err != nil {
+		logger.Error("sing-box could not apply saved configuration: ", err)
+		return ErrCoreApplyFailed
+	}
+	return nil
 }
 
-func (s *ConfigService) applyPostCommitCoreChangesLocked(plan postCommitCorePlan) {
+func (s *ConfigService) applyPostCommitCoreChangesLocked(plan postCommitCorePlan) error {
 	coreInstance := s.coreInstance()
 	if coreInstance == nil {
-		return
+		return nil
+	}
+	if !coreInstance.IsRunning() {
+		return s.startCoreLocked(true)
 	}
 	if plan.needsCoreRestart {
 		if plan.restartReason != "" {
 			logger.Info("sing-box full restart after save: ", plan.restartReason)
 		}
-		if coreInstance.IsRunning() {
-			if restartErr := s.restartCoreLocked(); restartErr != nil {
-				logger.Warning("sing-box restart after save failed: ", restartErr)
-			}
-		} else if startErr := s.startCoreLocked(true); startErr != nil {
-			logger.Warning("sing-box start after save failed: ", startErr)
-		}
-		return
-	}
-	if !coreInstance.IsRunning() {
-		if startErr := s.startCoreLocked(true); startErr != nil {
-			logger.Warning("sing-box start after save failed: ", startErr)
-		}
-		return
+		return s.restartCoreLocked()
 	}
 	if !plan.hasObjectChanges() {
-		return
+		return nil
 	}
-	reloadErr := s.applyObjectChangesLocked(plan)
-	if reloadErr == nil {
-		return
+	if reloadErr := s.applyObjectChangesLocked(plan); reloadErr != nil {
+		logger.Warning("sing-box partial reload after save failed: ", reloadErr)
+		return s.restartCoreLocked()
 	}
-	logger.Warning("sing-box partial reload after save failed: ", reloadErr)
-	if restartErr := s.restartCoreLocked(); restartErr != nil {
-		logger.Error("sing-box restart after failed partial reload also failed; core may be out of sync: ", restartErr)
-	}
+	return nil
 }
 
 // applyObjectChangesLocked performs tag removals first, then reloads in

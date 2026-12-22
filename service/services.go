@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
+	"github.com/deposist/s-ui-x-extended/core"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
 	"github.com/deposist/s-ui-x-extended/util/common"
@@ -60,7 +61,7 @@ func (s *ServicesService) GetAllConfig(db *gorm.DB) ([]json.RawMessage, error) {
 		return nil, err
 	}
 	for _, srv := range services {
-		srvJson, err := srv.MarshalJSON()
+		srvJson, err := serviceCoreJSON(srv)
 		if err != nil {
 			return nil, err
 		}
@@ -78,14 +79,22 @@ func (s *ServicesService) Save(tx *gorm.DB, act string, data json.RawMessage) (*
 		}
 
 		if srv.TlsId > 0 {
-			if err := tx.Model(model.Tls{}).Where("id = ?", srv.TlsId).Find(&srv.Tls).Error; err != nil {
+			if err := tx.Model(model.Tls{}).Where("id = ?", srv.TlsId).First(&srv.Tls).Error; err != nil {
 				return nil, err
 			}
 		}
 
-		var oldTag string
+		config, err := serviceCoreJSON(&srv)
+		if err != nil {
+			return nil, err
+		}
+		if err := core.ValidateServiceJSON(config); err != nil {
+			return nil, err
+		}
+
+		var previous model.Service
 		if srv.Id > 0 {
-			if err := tx.Model(model.Service{}).Select("tag").Where("id = ?", srv.Id).Find(&oldTag).Error; err != nil {
+			if err := tx.Model(model.Service{}).Select("id", "type", "tag").Where("id = ?", srv.Id).First(&previous).Error; err != nil {
 				return nil, err
 			}
 		}
@@ -94,8 +103,11 @@ func (s *ServicesService) Save(tx *gorm.DB, act string, data json.RawMessage) (*
 			return nil, err
 		}
 		change := &entityCoreChange{reloadIds: []uint{srv.Id}}
-		if oldTag != "" && oldTag != srv.Tag {
-			change.removeTags = []string{oldTag}
+		if previous.Tag != "" && previous.Tag != srv.Tag {
+			change.removeTags = []string{previous.Tag}
+		}
+		if isControlService(srv.Type) || isControlService(previous.Type) {
+			return controlServiceChange(tx)
 		}
 		return change, nil
 	case "del":
@@ -103,8 +115,15 @@ func (s *ServicesService) Save(tx *gorm.DB, act string, data json.RawMessage) (*
 		if err := json.Unmarshal(data, &tag); err != nil {
 			return nil, err
 		}
+		var previous model.Service
+		if err := tx.Select("type").Where("tag = ?", tag).Limit(1).Find(&previous).Error; err != nil {
+			return nil, err
+		}
 		if err := tx.Where("tag = ?", tag).Delete(model.Service{}).Error; err != nil {
 			return nil, err
+		}
+		if isControlService(previous.Type) {
+			return controlServiceChange(tx)
 		}
 		return &entityCoreChange{removeTags: []string{tag}}, nil
 	default:
@@ -143,7 +162,7 @@ func (s *ServicesService) RestartServices(tx *gorm.DB, ids []uint) error {
 		if err != nil && err != os.ErrInvalid {
 			return err
 		}
-		srvConfig, err := srv.MarshalJSON()
+		srvConfig, err := serviceCoreJSON(srv)
 		if err != nil {
 			return err
 		}

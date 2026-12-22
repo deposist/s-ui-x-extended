@@ -22,7 +22,7 @@ func TestSnellBridgeOutboundRoundTrip(t *testing.T) {
 
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
 	payloads := []json.RawMessage{
-		json.RawMessage(`{"type":"snell","tag":"sn1","server":"127.0.0.1","server_port":4444,"version":6,"psk":"topsecret","mode":"unshaped","reuse":true,"network":"udp"}`),
+		json.RawMessage(`{"type":"snell","tag":"sn1","server":"127.0.0.1","server_port":4444,"version":6,"psk":"example-snell-key","mode":"unshaped","reuse":true,"network":"udp"}`),
 		json.RawMessage(`{"type":"bridge","tag":"br1","interface":"br0","bridge_name":"brname","iproute2_table_index":100,"iproute2_rule_index":0}`),
 	}
 	for _, p := range payloads {
@@ -36,7 +36,7 @@ func TestSnellBridgeOutboundRoundTrip(t *testing.T) {
 	if err := database.GetDB().Where("tag = ?", "sn1").First(&snellRow).Error; err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(snellRow.Options), `"topsecret"`) {
+	if !strings.Contains(string(snellRow.Options), `"example-snell-key"`) {
 		t.Fatalf("snell psk lost in DB: %s", snellRow.Options)
 	}
 
@@ -45,7 +45,7 @@ func TestSnellBridgeOutboundRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(*rawConfig)
-	for _, want := range []string{`"snell"`, `"bridge"`, `"topsecret"`, `"unshaped"`, `"brname"`} {
+	for _, want := range []string{`"snell"`, `"bridge"`, `"example-snell-key"`, `"unshaped"`, `"brname"`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("generated config lost %s:\n%s", want, text)
 		}

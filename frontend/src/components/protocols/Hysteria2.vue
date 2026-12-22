@@ -162,7 +162,6 @@
         </v-card>
       </v-menu>
     </v-card-actions>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
     <QUICOptions :data="data" :field-hints="fieldHints" />
     <v-row>
       <v-col cols="12" sm="6" md="4">
@@ -236,7 +235,6 @@
 import Network from '@/components/Network.vue'
 import Headers from '@/components/Headers.vue'
 import { i18n } from '@/locales'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 import QUICOptions from '@/components/protocols/QUICOptions.vue'
 
@@ -320,6 +318,6 @@ export default {
     },
   },
 
-  components: {Network, Headers, InboundAdvanced, FieldHint, QUICOptions }
+  components: {Network, Headers, FieldHint, QUICOptions }
 }
 </script>

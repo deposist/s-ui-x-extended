@@ -1,6 +1,9 @@
 package model
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
 
 type Service struct {
 	Id   uint   `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
@@ -36,7 +39,18 @@ func (i *Service) UnmarshalJSON(data []byte) error {
 		i.TlsId = uint(val)
 	}
 	delete(raw, "tls_id")
-	delete(raw, "tls")
+	if (i.Type == "manager-api" || i.Type == "node-manager-api") && raw["api_type"] == "client" {
+		// A dialing service uses client TLS. A server certificate template
+		// cannot be substituted for its trust and client identity options.
+		if i.TlsId != 0 {
+			return errors.New("client services use inline TLS instead of a server TLS template")
+		}
+		if tls, ok := raw["tls"].(map[string]any); ok && (len(tls) == 0 || tls["enabled"] == false) {
+			delete(raw, "tls")
+		}
+	} else {
+		delete(raw, "tls")
+	}
 	if i.Type == "oom-killer" {
 		delete(raw, "checks_before_limit")
 	}

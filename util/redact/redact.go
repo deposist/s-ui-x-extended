@@ -22,6 +22,12 @@ var sensitiveKeyFragments = []string{
 }
 
 var sensitiveExactKeys = []string{
+	"psk",
+	"userkey",
+	"api_key",
+	"join_link",
+	"credentials_path",
+	"dsn",
 	"otp",
 	"totp",
 	"mfa",

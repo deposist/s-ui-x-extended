@@ -1,6 +1,8 @@
 package database
 
 import (
+	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -8,6 +10,64 @@ import (
 	"github.com/deposist/s-ui-x-extended/database/model"
 	"github.com/deposist/s-ui-x-extended/util/common"
 )
+
+func TestAdaptArchivesRemovedServices(t *testing.T) {
+	dir := makeDBTempDir(t, "s-ui-adapt-services-")
+	t.Setenv("SUI_DB_FOLDER", dir)
+	if err := InitDB(filepath.Join(dir, "s-ui.db")); err != nil {
+		if strings.Contains(err.Error(), "go-sqlite3 requires cgo") {
+			t.Skip(err)
+		}
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeMainDB(t) })
+	d := GetDB()
+	if err := d.Create(&[]model.Tls{{Id: 3, Name: "first"}, {Id: 5, Name: "second"}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rows := []model.Service{
+		{Type: "ccm", Tag: "old-a", TlsId: 3, Options: json.RawMessage(`{"users":[{"name":"one"}]}`)},
+		{Type: "ocm", Tag: "old-b", TlsId: 5, Options: json.RawMessage(`{"listen":"127.0.0.1"}`)},
+		{Type: "derp", Tag: "active", Options: json.RawMessage(`{"listen_port":8443}`)},
+	}
+	if err := d.Create(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Exec(`CREATE TRIGGER deny_delete BEFORE DELETE ON services BEGIN SELECT RAISE(ABORT, 'busy'); END`).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := archiveRemovedServices(d); err == nil {
+		t.Fatal("expected deletion to fail")
+	}
+	var count int64
+	if err := d.Model(&model.Service{}).Count(&count).Error; err != nil || count != 3 || d.Migrator().HasTable("retired_services") {
+		t.Fatalf("failed migration was not rolled back, rows=%d, err=%v", count, err)
+	}
+	if err := d.Exec("DROP TRIGGER deny_delete").Error; err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := AdaptToCurrentVersion(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var active, archived []model.Service
+	if err := d.Find(&active).Error; err != nil || len(active) != 1 || active[0].Tag != "active" {
+		t.Fatalf("active services changed unexpectedly, count=%d, err=%v", len(active), err)
+	}
+	if err := d.Table("retired_services").Order("id").Find(&archived).Error; err != nil || len(archived) != 2 {
+		t.Fatalf("expected both removed services exactly once, count=%d, err=%v", len(archived), err)
+	}
+	for i, row := range archived {
+		want := rows[i]
+		if row.Id != want.Id || row.Type != want.Type || row.Tag != want.Tag || row.TlsId != want.TlsId || !bytes.Equal(row.Options, want.Options) {
+			t.Fatalf("service %d was not preserved", want.Id)
+		}
+	}
+	if err := d.Create(&model.Service{Type: "derp", Tag: rows[0].Tag}).Error; err != nil {
+		t.Fatalf("retired tag is still reserved: %v", err)
+	}
+}
 
 // TestAdaptRehashesLegacyPlaintextPassword simulates an imported legacy backup
 // where the admin password is still plaintext, runs the post-migration

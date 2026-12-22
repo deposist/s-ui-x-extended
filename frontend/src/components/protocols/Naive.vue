@@ -91,7 +91,6 @@
       </v-row>
       <Headers :data="extra_headers" />
     </template>
-    <InboundAdvanced :data="data" :field-hints="fieldHints" />
   </v-card>
 </template>
 
@@ -99,7 +98,6 @@
 import Network from '@/components/Network.vue'
 import Headers from '@/components/Headers.vue'
 import UoT from '@/components/UoT.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
@@ -146,6 +144,6 @@ export default {
       })
     },
   },
-  components: {Network, Headers, UoT, InboundAdvanced, FieldHint}
+  components: {Network, Headers, UoT, FieldHint}
 }
 </script>

@@ -386,10 +386,10 @@ func hy(u *url.URL, i int) (*map[string]interface{}, string, error) {
 		hy["up_mbps"] = up
 	}
 	if recv_window_conn > 0 {
-		hy["recv_window_conn"] = recv_window_conn
+		hy["connection_receive_window"] = recv_window_conn
 	}
 	if recv_window > 0 {
-		hy["recv_window"] = recv_window
+		hy["stream_receive_window"] = recv_window
 	}
 	return &hy, tag, nil
 }

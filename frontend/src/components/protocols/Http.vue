@@ -25,7 +25,6 @@
         </v-col>
       </v-row>
       <Headers :data="data" />
-      <InboundAdvanced :data="data" :field-hints="fieldHints" />
     </template>
     <template v-else>
       <v-row>
@@ -54,7 +53,6 @@
 
 <script lang="ts">
 import Headers from '@/components/Headers.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 
 export default {
   props: {
@@ -75,6 +73,6 @@ export default {
       set(v:string) { this.data.password = v.length > 0 ? v : undefined },
     },
   },
-  components: {Headers, InboundAdvanced}
+  components: {Headers}
 }
 </script>

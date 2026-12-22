@@ -144,6 +144,7 @@ func (a *APIHandler) registerGroupedRoutes(g *gin.RouterGroup) {
 	// condition-less rule while the operator is still looking at it rather than
 	// failing the whole-config save afterwards.
 	configGroup := g.Group("/config")
+	configGroup.GET("/schema", a.ApiService.GetCoreSchema)
 	configGroup.POST("/rule-conditions", a.ApiService.ValidateRuleConditions)
 	doctor := g.Group("/doctor")
 	doctor.POST("/run", a.ApiService.RunDoctor)

@@ -160,6 +160,13 @@ const Data = defineStore('Data', {
       // later and overwrite the just-saved state.
       if (msg.success) this.loadGeneration++
       if (msg.success) {
+        if (msg.obj?.coreApplyFailed) {
+          const { coreApplyFailed: _, ...saved } = msg.obj
+          this.setNewData(saved)
+          push.warning({ title: i18n.global.t('types.coreOptions.savedTitle'), duration: 12000,
+            message: i18n.global.t('types.coreOptions.applyFailed') })
+          return true
+        }
         const objectName = ['tls', 'config'].includes(object) ? object : object.substring(0, object.length - 1)
         push.success({
           title: i18n.global.t('success'),

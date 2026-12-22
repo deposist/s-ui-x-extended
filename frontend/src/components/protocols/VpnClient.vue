@@ -14,7 +14,7 @@
       </v-col>
       <v-col cols="12" sm="6">
         <v-text-field
-          v-model="data.key"
+          v-model="data.key" type="password" autocomplete="new-password"
           :label="$t('types.vpn.key')"
           hide-details
           append-icon="mdi-refresh"
@@ -36,31 +36,6 @@
           <template #append-inner>
             <FieldHint :field-hints="fieldHints" field="default_gateway" />
           </template>
-        </v-text-field>
-      </v-col>
-      <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          v-model.number="data.pool_size"
-          :label="$t('types.vpn.poolSize')"
-          hide-details
-          type="number"
-          min="0">
-        </v-text-field>
-      </v-col>
-      <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          v-model="data.reconnect_delay"
-          :label="$t('types.vpn.reconnectDelay')"
-          :placeholder="'5s'"
-          hide-details>
-        </v-text-field>
-      </v-col>
-      <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          v-model="data.reject_delay"
-          :label="$t('types.vpn.rejectDelay')"
-          :placeholder="'5s'"
-          hide-details>
         </v-text-field>
       </v-col>
     </v-row>

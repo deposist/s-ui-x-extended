@@ -69,12 +69,13 @@ export function applyAWGRuDirect(config: Config, endpointTag: string, directOutb
       tag: AWG_RU_RULESET_TAG,
       format: 'binary',
       url: AWG_RU_GEOIP_URL,
-      download_detour: directOutbound,
+      http_client: { detour: directOutbound },
       update_interval: '24h',
     })
     changes.push(`add rule-set ${AWG_RU_RULESET_TAG}`)
-  } else if (existingRuleSet.type === 'remote' && existingRuleSet.download_detour !== directOutbound) {
-    existingRuleSet.download_detour = directOutbound
+  } else if (existingRuleSet.type === 'remote' && existingRuleSet.http_client?.detour !== directOutbound) {
+    const client = typeof existingRuleSet.http_client === 'object' ? existingRuleSet.http_client : {}
+    existingRuleSet.http_client = { ...client, detour: directOutbound }
     changes.push(`update rule-set ${AWG_RU_RULESET_TAG}`)
   }
   const rules = config.route.rules as any[]

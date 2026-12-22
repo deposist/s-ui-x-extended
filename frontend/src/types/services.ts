@@ -1,13 +1,15 @@
 import { Dial } from './dial'
 import { Listen } from "./inbounds"
-import { iTls } from "./tls"
+import { iTls, oTls } from "./tls"
 
 export const SrvTypes = {
   DERP: 'derp',
+  Manager: 'manager',
+  ManagerAPI: 'manager-api',
+  Node: 'node',
+  NodeManagerAPI: 'node-manager-api',
   Resolved: 'resolved',
   SSMAPI: 'ssm-api',
-  OCM: 'ocm',
-  CCM: 'ccm',
   OOMKiller: 'oom-killer',
   Profiler: 'profiler',
   API: 'api',
@@ -32,10 +34,74 @@ interface SrvClientBasics {
   id: number
   type: SrvType
   tag: string
-  // Panel-side TLS reference. A dial-only service never uses it, and the backend
-  // strips it from the stored options (model.Service.UnmarshalJSON), so it stays
-  // part of the shared shape.
   tls_id: number
+}
+
+export interface ManagerDatabase {
+  driver: 'sqlite' | 'postgresql'
+  dsn: string
+}
+
+export interface Manager extends SrvClientBasics {
+  database: ManagerDatabase
+}
+
+export interface Node extends SrvClientBasics {
+  uuid: string
+  manager: string
+  inbounds?: string[]
+  connection_limiters?: string[]
+  bandwidth_limiters?: string[]
+  traffic_limiters?: string[]
+  rate_limiters?: string[]
+}
+
+export interface ManagerAPICORS {
+  allowed_origins?: string[]
+  exposed_headers?: string[]
+  max_age?: number
+}
+
+export interface ManagerAPI {
+  api_type: 'client' | 'server'
+  protocol_type: 'http' | 'grpc'
+}
+
+export interface NodeManagerAPI {
+  api_type: 'client' | 'server'
+}
+
+export interface ManagerAPIServer extends SrvBasics, ManagerAPI {
+  api_type: 'server'
+  api_key: string
+  manager: string
+  tls?: iTls
+  cors?: ManagerAPICORS
+}
+
+export interface ManagerAPIClient extends SrvClientBasics, Dial, ManagerAPI {
+  api_type: 'client'
+  api_key: string
+  server: string
+  server_port: number
+  tls?: oTls
+}
+
+export interface NodeManagerAPIServer extends SrvBasics, NodeManagerAPI {
+  api_type: 'server'
+  api_key: string
+  manager: string
+  tls?: iTls
+  keep_alive?: string
+  keep_alive_timeout?: string
+}
+
+export interface NodeManagerAPIClient extends SrvClientBasics, Dial, NodeManagerAPI {
+  api_type: 'client'
+  api_key: string
+  server: string
+  server_port: number
+  tls?: oTls
 }
 
 export interface DERP extends SrvBasics {
@@ -58,22 +124,6 @@ export interface SSMAPI extends SrvBasics {
   tls?: iTls
 }
 
-export interface OCM extends SrvBasics {
-  credential_path?: string
-  usages_path?: string
-  users?: { name: string; token: string }[]
-  headers?: { [key: string]: string | string[] }
-  detour?: string
-}
-
-export interface CCM extends SrvBasics {
-  credential_path?: string
-  usages_path?: string
-  users?: { name: string; token: string }[]
-  headers?: { [key: string]: string | string[] }
-  detour?: string
-}
-
 export interface OOMKiller extends SrvBasics {
   memory_limit?: string | number
   safety_margin?: string | number
@@ -81,11 +131,7 @@ export interface OOMKiller extends SrvBasics {
   max_interval?: string
 }
 
-export interface Profiler extends SrvBasics {
-  listen: string
-  read_timeout?: string
-  write_timeout?: string
-}
+export interface Profiler extends SrvBasics {}
 
 export interface APIDashboard {
   enabled?: boolean
@@ -142,11 +188,13 @@ export interface USBIPClient extends SrvClientBasics, Dial {
 }
 
 type InterfaceMap = {
+  manager: Manager
+  node: Node
+  'manager-api': ManagerAPIClient | ManagerAPIServer
+  'node-manager-api': NodeManagerAPIClient | NodeManagerAPIServer
   derp: DERP
   resolved: Resolved
   'ssm-api': SSMAPI
-  ocm: OCM
-  ccm: CCM
   'oom-killer': OOMKiller
   profiler: Profiler
   api: API
@@ -158,13 +206,15 @@ type InterfaceMap = {
 export type Srv = InterfaceMap[keyof InterfaceMap]
 
 const defaultValues: Record<SrvType, Srv> = {
+  manager: { type: 'manager', id: 0, tag: '', tls_id: 0, database: { driver: 'sqlite', dsn: 'fleet.db' } },
+  node: { type: 'node', id: 0, tag: '', tls_id: 0, manager: '', uuid: '' },
+  'manager-api': { type: 'manager-api', id: 0, tag: '', tls_id: 0, api_type: 'server', protocol_type: 'http', listen: '127.0.0.1', listen_port: 9091, api_key: '', manager: '' },
+  'node-manager-api': { type: 'node-manager-api', id: 0, tag: '', tls_id: 0, api_type: 'server', listen: '127.0.0.1', listen_port: 9093, api_key: '', manager: '' },
   derp: <DERP>{ type: 'derp', config_path: '', tls_id:0 },
   resolved: <Resolved>{ type: 'resolved', listen: '::', listen_port: 53 },
   'ssm-api': <SSMAPI>{ type: 'ssm-api', tls_id: 0, servers: {} },
-  ocm: { type: 'ocm', id: 0, tag: '', listen: '::', listen_port: 8080, tls_id: 0, users: [] } as OCM,
-  ccm: { type: 'ccm', id: 0, tag: '', listen: '::', listen_port: 8080, tls_id: 0, users: [] } as CCM,
   'oom-killer': { type: 'oom-killer', id: 0, tag: '', min_interval: '30s', max_interval: '5m' } as OOMKiller,
-  profiler: { type: 'profiler', id: 0, tag: '', listen: '127.0.0.1:8964' } as Profiler,
+  profiler: { type: 'profiler', id: 0, tag: '', listen: '127.0.0.1', listen_port: 8964 } as Profiler,
   api: { type: 'api', id: 0, tag: '', listen: '127.0.0.1', listen_port: 9090, tls_id: 0 } as API,
   'hysteria-realm': { type: 'hysteria-realm', id: 0, tag: '', listen: '::', listen_port: 0, tls_id: 0, users: [] } as HysteriaRealm,
   // USB/IP is a local device server, so it defaults to the loopback address: an
@@ -177,6 +227,41 @@ export function createSrv<T extends Srv>(type: string, json?: Partial<T>): Srv {
   // The partial is spread over the type's own defaults. Services do not share one
   // shape (listen vs dial only), so the spread cannot be proven assignable to the
   // Srv union here; each type's default above is the type-level guarantee.
-  const defaultObject = { ...structuredClone(defaultValues[type] ?? {}), ...(json || {}) } as Srv
-  return defaultObject
+  const base = structuredClone(defaultValues[type] ?? {})
+  if (isControlAPI(type) && json && 'api_type' in json && json.api_type === 'client') {
+    return { type, id: 0, tag: '', tls_id: 0, api_key: '', server: '', server_port: ('listen_port' in base ? base.listen_port : 0),
+      ...(type === SrvTypes.ManagerAPI ? { protocol_type: 'http' } : {}), tls: {}, ...json } as Srv
+  }
+  return { ...base, ...(json || {}) } as Srv
+}
+
+export function isControlAPI(type: string) {
+  return type === SrvTypes.ManagerAPI || type === SrvTypes.NodeManagerAPI
+}
+
+export function serviceListens(service: Srv): boolean {
+  return ![SrvTypes.Manager, SrvTypes.Node, SrvTypes.OOMKiller, SrvTypes.USBIPClient].includes(service.type)
+    && !('api_type' in service && service.api_type === 'client')
+}
+
+export function switchAPIRole(service: Record<string, any>, role: 'client' | 'server') {
+  if (!isControlAPI(service.type) || role === service.api_type) return
+  const common = {
+    id: service.id, tag: service.tag, api_key: service.api_key, api_type: role,
+    ...(service.protocol_type ? { protocol_type: service.protocol_type } : {}),
+  }
+  const next = createSrv(service.type, common)
+  for (const key of Object.keys(service)) delete service[key]
+  Object.assign(service, next)
+}
+
+export function controlError(data: Record<string, any>): string {
+  if (data.type === SrvTypes.Manager && (!data.database?.dsn?.trim() || !['sqlite', 'postgresql'].includes(data.database?.driver))) return 'databaseRequired'
+  if (data.type === SrvTypes.Node && !data.uuid?.trim()) return 'idRequired'
+  if (isControlAPI(data.type)) {
+    if (!data.api_key?.trim() || /[\r\n]/.test(data.api_key)) return 'keyRequired'
+    if (data.api_type === 'client' && (!data.server?.trim() || !Number.isInteger(data.server_port) || data.server_port < 1 || data.server_port > 65535)) return 'serverRequired'
+  }
+  if ((data.type === SrvTypes.Node || data.api_type === 'server') && !data.manager?.trim()) return 'managerRequired'
+  return ''
 }

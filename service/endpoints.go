@@ -7,6 +7,7 @@ import (
 	"os"
 	"sort"
 
+	"github.com/deposist/s-ui-x-extended/core"
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/database/model"
 	"github.com/deposist/s-ui-x-extended/util/common"
@@ -165,6 +166,13 @@ func (s *EndpointService) saveEndpointUpsert(tx *gorm.DB, act string, data json.
 		}
 	}
 
+	candidate, err := endpoint.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	if err := core.ValidateEndpointJSON(candidate); err != nil {
+		return nil, fmt.Errorf("endpoint %q: %w", endpoint.Tag, err)
+	}
 	if err := tx.Save(&endpoint).Error; err != nil {
 		return nil, err
 	}

@@ -1,139 +1,72 @@
 {
   "hidden": {
+    "_SnellInboundOptions": {
+      "users": "Assign clients in the panel to generate individual Snell keys."
+    },
     "SocksInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "HTTPMixedInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "ShadowsocksInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "VMessInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "VLESSInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "TrojanInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "NaiveInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "HysteriaInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "Hysteria2InboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "TUICInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "AnyTLSInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "ShadowTLSInboundOptions": {
       "users": "managed by panel client/user system, not directly in inbound type",
-      "handshake": "server-side handshake server definition, not for client delivery",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "handshake": "server-side handshake server definition, not for client delivery"
     },
     "MieruInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "TrustTunnelInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "SSHInboundOptions": {
       "users": "managed by panel client/user system, not directly in inbound type",
       "host_key": "server-only private key, must not appear in client config",
-      "host_key_path": "server-only private key path, must not appear in client config",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "host_key_path": "server-only private key path, must not appear in client config"
     },
     "MTProxyInboundOptions": {
-      "users": "managed by panel client/user system, not directly in inbound type",
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
-    },
-    "DirectInboundOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
-    },
-    "SudokuInboundOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
-    },
-    "TunInboundOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
-    },
-    "RedirectInboundOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
-    },
-    "TProxyInboundOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+      "users": "managed by panel client/user system, not directly in inbound type"
     },
     "OpenVPNServerEndpointOptions": {
-      "sniff": "deprecated sing-box legacy inbound listen field embedded via ListenOptions; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box legacy inbound listen field embedded via ListenOptions; no route-action equivalent, do not expose on endpoint UI",
-      "sniff_timeout": "deprecated sing-box legacy inbound listen field embedded via ListenOptions; configure timeout through route.rules action=sniff",
       "udp_disable_domain_unmapping": "deprecated sing-box legacy inbound listen field embedded via ListenOptions; not applicable to endpoint UI"
     },
-    "_USBIPServerServiceOptions": {
-      "sniff": "deprecated sing-box 1.11+ inbound field; configure sniffing through route.rules action=sniff",
-      "sniff_override_destination": "deprecated sing-box 1.11+ inbound field; no route-action equivalent, do not expose on inbound UI",
-      "sniff_timeout": "deprecated sing-box 1.11+ inbound field; configure timeout through route.rules action=sniff"
+    "VPNClientEndpointOptions": {
+      "pool_size": "The VPN client uses a fixed number of connections.",
+      "reconnect_delay": "The VPN client uses a fixed reconnect delay.",
+      "reject_delay": "The VPN client does not read this value."
+    },
+    "VPNServerEndpointOptions": {
+      "pool_size": "The VPN server does not use a configurable connection pool."
+    },
+    "ManagerServiceOptions": {
+      "inbounds": "Assign managed inbounds on the node service."
     }
   }
 }

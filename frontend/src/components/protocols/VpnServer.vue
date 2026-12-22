@@ -34,15 +34,6 @@
           </template>
         </v-text-field>
       </v-col>
-      <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          v-model.number="data.pool_size"
-          :label="$t('types.vpn.poolSize')"
-          hide-details
-          type="number"
-          min="0">
-        </v-text-field>
-      </v-col>
     </v-row>
 
     <v-card :subtitle="$t('types.vpn.users')" class="mt-2">

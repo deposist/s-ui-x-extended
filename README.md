@@ -203,8 +203,6 @@ This list follows the repository capability matrix. Some protocols, endpoints, a
 | resolved | DNS resolver service |
 | ssm-api | SSM API service |
 | derp | DERP service |
-| ccm | Requires CCM-enabled core build |
-| ocm | Requires OCM-enabled core build |
 | oom-killer | Requires oom-killer-enabled core build |
 | profiler | Development profiling service |
 

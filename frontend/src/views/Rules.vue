@@ -179,7 +179,7 @@
         </v-col>
         <v-col cols="12" sm="6" md="3" lg="2">
           <v-text-field
-            v-model="defaultFallbackDelayMs"
+            v-model="defaultFallbackDelayMs" step="any"
             hide-details
             type="number"
             min="1"
@@ -195,7 +195,7 @@
     <nexus-data-table :columns="rulesetColumns" :items="rulesetRows" :row-key="(item) => item._index">
       <template #col.tag="{ item }"><span class="rules-nexus__tag">{{ item.tag }}</span></template>
       <template #col.type="{ item }">{{ $t('ruleset.' + item.type) }}</template>
-      <template #col.download_detour="{ item }">{{ item.download_detour ?? '-' }}</template>
+      <template #col.http_client="{ item }">{{ typeof item.http_client === 'string' ? item.http_client : (item.http_client?.detour ?? '-') }}</template>
       <template #col.update_interval="{ item }">{{ item.update_interval ?? '-' }}</template>
       <template #col.source="{ item }">
         <nexus-badge :label="presetSourceLabel(item)" :variant="isPresetManagedItem(item) ? 'success' : 'secondary'" />
@@ -220,7 +220,7 @@
         </v-card-subtitle>
         <v-card-text>
           <v-row><v-col>{{ $t('ruleset.format') }}</v-col><v-col>{{ item.format }}</v-col></v-row>
-          <v-row><v-col>{{ $t('objects.outbound') }}</v-col><v-col>{{ item.download_detour ?? '-' }}</v-col></v-row>
+          <v-row><v-col>{{ $t('objects.outbound') }}</v-col><v-col>{{ typeof item.http_client === 'string' ? item.http_client : (item.http_client?.detour ?? '-') }}</v-col></v-row>
           <v-row><v-col>{{ $t('actions.update') }}</v-col><v-col>{{ item.update_interval ?? '-' }}</v-col></v-row>
         </v-card-text>
         <v-divider></v-divider>
@@ -306,6 +306,7 @@
 </template>
 
 <script lang="ts" setup>
+import { durationMs, durationText } from '@/utils/coreDuration'
 import Data from '@/store/modules/data'
 import { computed, ref, onBeforeMount, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -430,9 +431,10 @@ const routePreset = computed({
 })
 
 const defaultFallbackDelayMs = computed({
-  get(): number | undefined { return route.value.default_fallback_delay ? parseInt(route.value.default_fallback_delay.replace('ms', '')) : undefined },
-  set(v:number | undefined) {
-    if (typeof v == 'number' && !isNaN(v) && v > 0 && v != 300) route.value.default_fallback_delay = `${v}ms`
+  get(): number | undefined { return durationMs(route.value.default_fallback_delay) },
+  set(value: number | string | undefined) {
+    const duration = durationText(value)
+    if (duration) route.value.default_fallback_delay = duration
     else delete route.value.default_fallback_delay
   }
 })
@@ -537,7 +539,7 @@ const rulesetColumns: Column<any>[] = [
   { key: 'tag', labelKey: 'objects.tag', sortable: true },
   { key: 'type', labelKey: 'type', sortable: true },
   { key: 'format', labelKey: 'ruleset.format' },
-  { key: 'download_detour', labelKey: 'objects.outbound' },
+  { key: 'http_client', labelKey: 'objects.outbound' },
   { key: 'update_interval', labelKey: 'actions.update' },
   { key: 'source', labelKey: 'presets.source' },
 ]

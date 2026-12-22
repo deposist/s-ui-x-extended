@@ -54,20 +54,17 @@
           </div>
         </v-col>
       </v-row>
-      <InboundAdvanced :data="data" :field-hints="fieldHints" />
     </template>
     <template v-else>
       <v-alert type="info" variant="tonal" density="compact">
         VMess inbound: users managed through client system. Configure TLS/Transport/Multiplex below.
       </v-alert>
-      <InboundAdvanced :data="data" :field-hints="fieldHints" />
     </template>
   </v-card>
 </template>
 
 <script lang="ts">
 import Network from '@/components/Network.vue'
-import InboundAdvanced from '@/components/protocols/InboundAdvanced.vue'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
@@ -94,6 +91,6 @@ export default {
       set(newValue:string) { this.$props.data.packet_encoding = newValue != "none" ? newValue : undefined }
     },
   },
-  components: {Network, InboundAdvanced, FieldHint}
+  components: {Network, FieldHint}
 }
 </script>

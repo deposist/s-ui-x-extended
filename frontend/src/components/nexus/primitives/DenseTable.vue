@@ -100,7 +100,7 @@
 
   .nexus-dense-table__table :deep([data-column-key="actor"]),
   .nexus-dense-table__table :deep([data-column-key="dateTime"]),
-  .nexus-dense-table__table :deep([data-column-key="download_detour"]),
+  .nexus-dense-table__table :deep([data-column-key="http_client"]),
   .nexus-dense-table__table :deep([data-column-key="event"]),
   .nexus-dense-table__table :deep([data-column-key="resource"]),
   .nexus-dense-table__table :deep([data-column-key="server"]),
