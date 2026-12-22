@@ -89,6 +89,38 @@ func TestGetSubsIncludesNodeLinks(t *testing.T) {
 	}
 	assertLinks("standalone", false)
 	nodes := &service.NodeService{}
+	const manualID = "11111111-1111-4111-8111-111111111111"
+	checkManualLink := func(stage string, want bool) {
+		t.Helper()
+		body, _, err := (&SubService{}).GetSubs(client.SubSecret)
+		if err != nil || body == nil || strings.Contains(*body, "de1.example.com:443") != want {
+			t.Errorf("%s: expected manual link present=%t, error=%v", stage, want, err)
+		}
+	}
+	if _, err := nodes.Unassign(manualID, []uint{client.Id}); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("unassigned via node", false)
+	if _, err := nodes.Assign(manualID, []uint{client.Id}); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("assigned via node", true)
+	if err := nodes.SetClientNodes(client.Id, nil); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("unassigned via client", false)
+	if err := nodes.SetClientNodes(client.Id, []string{manualID}); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("assigned via client", true)
+	if _, err := nodes.Update(manualID, "DE", "", true); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("public host cleared", false)
+	if _, err := nodes.Update(manualID, "DE", "de1.example.com", true); err != nil {
+		t.Fatal(err)
+	}
+	checkManualLink("public host restored", true)
 	if err := nodes.SetMaster(); err != nil {
 		t.Fatal(err)
 	}

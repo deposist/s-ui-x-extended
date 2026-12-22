@@ -13,7 +13,6 @@ import (
 	"github.com/deposist/s-ui-x-extended/logger"
 	"github.com/deposist/s-ui-x-extended/service"
 	"github.com/deposist/s-ui-x-extended/util"
-	"github.com/deposist/s-ui-x-extended/util/common"
 )
 
 const defaultJson = `
@@ -53,18 +52,16 @@ type JsonService struct {
 	LinkService
 }
 
-func (j *JsonService) GetJson(subId string, format string) (*string, []string, error) {
+func (j *JsonService) GetJson(subId string, _ string) (*string, []string, error) {
+	if err := formatJSON.checkEnabled(&j.SettingService); err != nil {
+		return nil, nil, err
+	}
 	revision := subscriptionCacheRevision()
 	var jsonConfig map[string]interface{}
 	now := time.Now()
-	cacheKey := "json:" + format + ":" + subId
+	cacheKey := subscriptionCacheKey{formatJSON, subId}
 	if body, headers, ok := subscriptionCacheGet(cacheKey, now); ok {
 		return &body, headers, nil
-	}
-
-	enabled, err := j.SettingService.GetSubJsonEnable()
-	if err == nil && !enabled {
-		return nil, nil, common.NewError("json subscription disabled")
 	}
 
 	client, inDatas, err := j.getData(subId)
@@ -77,7 +74,7 @@ func (j *JsonService) GetJson(subId string, format string) (*string, []string, e
 		return nil, nil, err
 	}
 
-	links := j.LinkService.GetLinks(&client.Links, "external", "")
+	links := j.LinkService.collectLinks(&client.Links, "external", "")
 	// Nodes a client is assigned to contribute their own links, so the JSON
 	// subscription covers the main server and the fleet just like the plain one.
 	nodeLinks, linkDeadline := service.ClientNodeLinksWithDeadline(client)
@@ -122,7 +119,9 @@ func (j *JsonService) GetJson(subId string, format string) (*string, []string, e
 	resultStr := string(result)
 
 	headers := safeSubscriptionHeaders(buildClientHeaders(client, cachedSubDisplaySettings(&j.SettingService, now)))
-	subscriptionCacheSet(cacheKey, resultStr, headers, now, revision, linkDeadline)
+	if client.SubSecret == subId {
+		subscriptionCacheSet(cacheKey, resultStr, headers, now, revision, linkDeadline)
+	}
 
 	return &resultStr, headers, nil
 }

@@ -429,9 +429,8 @@ Runs an integrated Designated Encrypted Relay for Packets (DERP) node.
     *   `STUN Port`: STUN query port (usually UDP `3478`).
 
 ### ocm / ccm
-Cluster configuration synchronizers.
-*   **What it does:** Syncs configs and client lists across multiple server nodes.
-*   **When to use:** In cluster setups where a single panel coordinates configurations across multiple target nodes.
+
+These optional services handle API requests for Codex (`ocm`) and Claude Code (`ccm`). To manage remote servers, open **Proxy → Nodes → Panel pairing and roles**. See the [Master and Slave setup guide](../README.md#nodes-master-and-slave).
 
 ### oom-killer
 Host memory safeguard.
@@ -607,9 +606,10 @@ Decodes external proxy subscription links into outbound configs.
 ## 13. System Maintenance
 
 ### Subscription Security (Sub Secrets)
-*   Unique client secrets (`subSecret`) block URL brute forcing.
-*   Enabling `subSecretRequired` rejects legacy plain name links.
-*   Subscription responses support gzip compression and utilize no-store caching headers.
+
+Each subscription URL contains a client secret. Keep `subSecretRequired` enabled to reject legacy links based on names. If a URL is shared by mistake, rotate the secret and give the client the new URL. Previously downloaded profiles remain on the client device.
+
+The server can return links, sing-box JSON or Clash YAML. See [subscription formats and reverse proxy paths](../README.md#subscription-formats). Responses use `Cache-Control: no-store` and support gzip compression. Use HTTPS for transport encryption.
 
 ### Client IP Monitoring
 *   IP Hashing with private salts prevents raw IP database logs.
@@ -1019,8 +1019,8 @@ Integrated Services expand core sing-box features.
     *   `STUN Port`: Input UDP STUN port (defaults to `3478`).
 
 ### ccm / ocm
-1.  Add a new service with type `ccm` or `ocm`.
-2.  Input server URLs and authorization tokens to synchronize configurations across nodes.
+
+If your build includes the service, choose `ccm` or `ocm` under **Services**. Set the listen address and port, the credentials path and the users allowed to connect. The usage file is optional. To pair panels, follow the [Nodes instructions](../README.md#nodes-master-and-slave).
 
 ### oom-killer
 1.  Add a new service with type `oom-killer`.

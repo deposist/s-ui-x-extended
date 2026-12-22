@@ -2,7 +2,6 @@ package sub
 
 import (
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +13,11 @@ const subscriptionOutputCacheMaxEntries = 4096
 
 var subscriptionOutputCache = newSubscriptionOutputCache(45 * time.Second)
 
+type subscriptionCacheKey struct {
+	format subscriptionFormat
+	subID  string
+}
+
 type subscriptionOutputCacheEntry struct {
 	body    string
 	headers []string
@@ -23,26 +27,31 @@ type subscriptionOutputCacheEntry struct {
 type subscriptionOutputCacheStore struct {
 	mu       sync.Mutex
 	ttl      time.Duration
-	entries  map[string]subscriptionOutputCacheEntry
+	entries  map[subscriptionCacheKey]subscriptionOutputCacheEntry
 	revision uint64
 }
 
 func newSubscriptionOutputCache(ttl time.Duration) *subscriptionOutputCacheStore {
-	return &subscriptionOutputCacheStore{ttl: ttl, entries: map[string]subscriptionOutputCacheEntry{}}
+	return &subscriptionOutputCacheStore{ttl: ttl, entries: map[subscriptionCacheKey]subscriptionOutputCacheEntry{}}
 }
 
 func init() {
 	database.RegisterResetHook("sub.output_cache", func() error {
+		clearSubscriptionSettings()
 		ClearSubscriptionOutputCache()
-		clearSubDisplaySettingsCache()
-		clearRateLimitSettingCache()
 		return nil
 	})
 	service.RegisterSubscriptionCacheInvalidator(ClearSubscriptionOutputCache)
+	service.RegisterSubscriptionSettingsInvalidator(clearSubscriptionSettings)
 	service.RegisterClientSubscriptionCacheInvalidator(InvalidateClientSubscriptionOutputCache)
 }
 
-func subscriptionCacheGet(key string, now time.Time) (string, []string, bool) {
+func clearSubscriptionSettings() {
+	clearSubDisplaySettingsCache()
+	clearRateLimitSettingCache()
+}
+
+func subscriptionCacheGet(key subscriptionCacheKey, now time.Time) (string, []string, bool) {
 	subscriptionOutputCache.mu.Lock()
 	defer subscriptionOutputCache.mu.Unlock()
 	entry, ok := subscriptionOutputCache.entries[key]
@@ -59,7 +68,7 @@ func subscriptionCacheRevision() uint64 {
 	return subscriptionOutputCache.revision
 }
 
-func subscriptionCacheSet(key string, body string, headers []string, now time.Time, revision uint64, deadline time.Time) {
+func subscriptionCacheSet(key subscriptionCacheKey, body string, headers []string, now time.Time, revision uint64, deadline time.Time) {
 	subscriptionOutputCache.mu.Lock()
 	defer subscriptionOutputCache.mu.Unlock()
 	if revision != subscriptionOutputCache.revision {
@@ -67,7 +76,7 @@ func subscriptionCacheSet(key string, body string, headers []string, now time.Ti
 	}
 	entries := subscriptionOutputCache.entries
 	if _, replacing := entries[key]; !replacing && len(entries) >= subscriptionOutputCacheMaxEntries {
-		keys := make([]string, 0, len(entries))
+		keys := make([]subscriptionCacheKey, 0, len(entries))
 		for existing, entry := range entries {
 			if !now.Before(entry.expires) {
 				delete(entries, existing)
@@ -98,7 +107,7 @@ func subscriptionCacheSet(key string, body string, headers []string, now time.Ti
 func ClearSubscriptionOutputCache() {
 	subscriptionOutputCache.mu.Lock()
 	defer subscriptionOutputCache.mu.Unlock()
-	subscriptionOutputCache.entries = map[string]subscriptionOutputCacheEntry{}
+	subscriptionOutputCache.entries = map[subscriptionCacheKey]subscriptionOutputCacheEntry{}
 	subscriptionOutputCache.revision++
 }
 
@@ -112,12 +121,9 @@ func InvalidateClientSubscriptionOutputCache(subIDs []string) {
 	subscriptionOutputCache.mu.Lock()
 	defer subscriptionOutputCache.mu.Unlock()
 	subscriptionOutputCache.revision++
-	for key := range subscriptionOutputCache.entries {
-		for _, subID := range subIDs {
-			if strings.HasSuffix(key, ":"+subID) {
-				delete(subscriptionOutputCache.entries, key)
-				break
-			}
+	for _, subID := range subIDs {
+		for _, format := range [...]subscriptionFormat{formatLink, formatJSON, formatClash} {
+			delete(subscriptionOutputCache.entries, subscriptionCacheKey{format, subID})
 		}
 	}
 }

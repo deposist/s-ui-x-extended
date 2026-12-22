@@ -982,7 +982,7 @@ func finalSubURIFromSettings(host string, settings map[string]string) string {
 		portValue = ""
 	}
 	if portValue != "" {
-		authority = net.JoinHostPort(host, portValue)
+		authority = net.JoinHostPort(strings.Trim(host, "[]"), portValue)
 	}
 	return protocol + "://" + authority + settings["subPath"]
 }

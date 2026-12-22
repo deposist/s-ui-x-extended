@@ -57,7 +57,9 @@ jobs:
         run: bash tests/release-tag-validation.sh
 
       - name: Go race tests
-        run: go test -race -timeout=10m ./...
+        # The service package includes integration and SQLite migration
+        # scenarios that exceed ten minutes under the race detector.
+        run: go test -race -timeout=20m ./...
 
   frontend:
     name: Frontend

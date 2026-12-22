@@ -94,11 +94,15 @@ This fork is built to stay compatible with existing 1.x installs. You can replac
 
 ## Nodes: Master and Slave
 
-1. Install the same panel on both servers. On the server that will manage clients, open **Nodes**, enable **Master**, and create an invitation.
-2. On the other server, open **Nodes**, paste the invitation, verify the Master panel's HTTPS address and connect as **Slave**. The invitation includes the panel path. You can also enter the address and code manually. The Slave must trust the Master certificate.
-3. On the Slave, create or select a compatible inbound and save the public hostname or IP that clients will connect to. On the Master, open the node, select its inbound and run **Check connection**. For this check configure `SUI_NODE_PROBE_URL` on Master with the HTTPS URL of a trusted endpoint that returns a 2xx response. The check currently supports an announced VLESS TCP inbound. The panel reloads that inbound when it installs and removes the temporary credential.
-4. Preview the assignments, review the changes and apply them. Refresh the client subscription after the Slave confirms access. **Overview** shows node incidents, Telegram settings can send alerts, and client diagnostics show the last quota sample where available.
-5. To disconnect, use the regular disconnect action on the Master while the Slave is reachable. Forced removal hides links from fresh subscriptions immediately. Updated Slaves close managed access when the lease expires. Older panels may require local unlinking.
+In the beta interface, go to **Proxy → Nodes → Panel pairing and roles**. On an empty page, **Pair panels** opens the same settings. **Add server manually** is for servers that connect to the sing-box fleet manager.
+
+1. On the panel that manages clients and subscriptions, select **Use this panel as Master** and then **Create pairing code**. Open Master over HTTPS to copy the invitation. The code works once and expires in ten minutes.
+2. Install the panel on the second server. Before pairing, move any local clients to Master and disconnect active child nodes. Paste the invitation under **Slave**, check the address and select **Pair as Slave**. You can also enter the code and the full Master HTTPS address, including its panel path, by hand. The Slave must trust the certificate chain served by Master.
+3. On Slave, configure the inbounds, outbounds, routing and TLS. Save the public DNS name or IP clients will use, without a scheme or port. Master lists the inbounds after the next sync.
+4. On Master, select **Clients** beside the node and choose an inbound. Select clients, review the proposed changes and choose **Apply assignments**. Refresh the subscription once Slave confirms access. Client diagnostics show whether the link was published.
+5. To remove a reachable node, use **Disconnect** on Master. Forced removal immediately hides its links from new subscriptions. Updated Slaves stop managed access when the lease expires. Older panels may require local unlinking.
+
+**Check connection** runs an optional test through a published VLESS TCP inbound. Set `SUI_NODE_PROBE_URL` on Master to a trusted HTTPS endpoint that returns a 2xx response. The panel reloads the selected inbound to install and remove a temporary credential.
 
 Paired nodes publish links from the Slave's announced inbound configuration. Protocol and transport availability depends on the builds and the subscription format. IP limits, connection limits, upload and download speed limits, traffic quotas and access expiry are enforced independently on each VPS. The Slave persists quota usage locally. Updated panels support delayed-start and auto-reset policies when those policies can be enforced on the Slave. Existing manually managed nodes keep their own limiter configuration.
 
@@ -220,9 +224,23 @@ This list follows the repository capability matrix. Some protocols, endpoints, a
 - Panel path: /app/
 - Subscription port: 2096
 - Subscription path: /sub/
-- Subscription per-IP rate-limit changes (`subRateLimitPerIP`) take effect within 1 minute after saving.
+- Changes to the per-IP subscription request limit (`subRateLimitPerIP`) take effect on the next request.
 - Username: admin
-- Password for a fresh install: a random 24-character string is generated on first start and written to the application log. Look for `created initial admin user. username=admin password=...` in `journalctl -u s-ui` on Linux or in the panel log on first run. Change it from the panel after you sign in.
+- On a fresh install, the panel saves the initial password in a private file beside the database. Look for `initial admin password saved to` in the startup output or `journalctl -u s-ui` on Linux to find the path. Change the password at first sign-in and remove the file if it remains.
+
+## Subscription formats
+
+Use the same client secret for all formats. The default subscription listener is on port `2096`. The admin panel uses `2095`.
+
+| Format | Default URL path | Request header on `/sub/<secret>` |
+| --- | --- | --- |
+| Links | `/sub/<secret>` | `Accept: text/plain` or no preference |
+| sing-box JSON | `/json/<secret>` or `/sub/<secret>?format=json` | `Accept: application/json` |
+| Clash YAML | `/clash/<secret>` or `/sub/<secret>?format=clash` | `Accept: application/yaml` or `Accept: text/yaml` |
+
+A format in the path takes priority over the query, then the server checks `Accept`. If no supported type is selected, a user agent starting with `Clash` gets YAML by default. Other clients get links. A disabled format returns HTTP 404.
+
+If `?format=json` works but `/json/` returns 404, check which paths the reverse proxy forwards to the subscription listener. When only `/sub/` is forwarded, use the query above or `/sub/json/<secret>` and `/sub/clash/<secret>`. Preserve the path and query when proxying. For per-client IP limits behind a proxy, list its IP addresses or CIDRs in `SUI_TRUSTED_PROXIES` and have it set `X-Forwarded-For`.
 
 ## Install or upgrade
 

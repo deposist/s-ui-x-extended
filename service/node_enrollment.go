@@ -95,12 +95,13 @@ func (s *NodeService) Panel() (model.NodePanel, error) {
 
 type NodePanelSetup struct {
 	model.NodePanel
+	FleetReady         bool          `json:"fleetReady"`
 	CompatibleInbounds []PeerInbound `json:"compatibleInbounds,omitempty"`
 }
 
 func (s *NodeService) PanelSetup() (NodePanelSetup, error) {
 	panel, err := s.Panel()
-	setup := NodePanelSetup{NodePanel: panel}
+	setup := NodePanelSetup{NodePanel: panel, FleetReady: s.fleetManagerReady()}
 	if err != nil || panel.Role != "slave" {
 		return setup, err
 	}

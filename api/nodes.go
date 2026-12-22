@@ -124,9 +124,9 @@ func (a *ApiService) UpdateNode(c *gin.Context) {
 	if name == "" {
 		name = current.Name
 	}
-	linkHost := c.Request.FormValue("linkHost")
-	if linkHost == "" {
-		linkHost = current.LinkHost
+	linkHost := current.LinkHost
+	if values, ok := c.Request.Form["linkHost"]; ok && len(values) > 0 {
+		linkHost = values[0]
 	}
 	enabled := current.Enabled
 	if raw := c.Request.FormValue("enabled"); raw != "" {

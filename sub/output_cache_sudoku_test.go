@@ -10,11 +10,12 @@ func TestSubscriptionOutputCacheHonorsPeerAccessDeadline(t *testing.T) {
 	t.Cleanup(ClearSubscriptionOutputCache)
 	now := time.Now()
 	deadline := now.Add(time.Second)
-	subscriptionCacheSet("peer", "link", nil, now, subscriptionCacheRevision(), deadline)
-	if _, _, ok := subscriptionCacheGet("peer", deadline.Add(-time.Nanosecond)); !ok {
+	key := subscriptionCacheKey{formatLink, "peer"}
+	subscriptionCacheSet(key, "link", nil, now, subscriptionCacheRevision(), deadline)
+	if _, _, ok := subscriptionCacheGet(key, deadline.Add(-time.Nanosecond)); !ok {
 		t.Fatal("cache expired before the peer lease")
 	}
-	if _, _, ok := subscriptionCacheGet("peer", deadline); ok {
+	if _, _, ok := subscriptionCacheGet(key, deadline); ok {
 		t.Fatal("cache retained a link after the peer lease expired")
 	}
 }
@@ -23,16 +24,22 @@ func TestInvalidateClientSubscriptionOutputCacheIsScoped(t *testing.T) {
 	ClearSubscriptionOutputCache()
 	t.Cleanup(ClearSubscriptionOutputCache)
 	now := time.Now()
-	for _, key := range []string{"json:default:client-a", "clash:client-a", "base:client-a", "json:default:client-b"} {
-		subscriptionCacheSet(key, key, nil, now, subscriptionCacheRevision(), time.Time{})
+	revision := subscriptionCacheRevision()
+	affected := []subscriptionCacheKey{{formatJSON, "client-a"}, {formatClash, "client-a"}, {formatLink, "client-a"}}
+	other := subscriptionCacheKey{formatJSON, "group:client-a"}
+	for _, key := range affected {
+		subscriptionCacheSet(key, "old", nil, now, revision, time.Time{})
 	}
+	subscriptionCacheSet(other, "other", nil, now, revision, time.Time{})
 	InvalidateClientSubscriptionOutputCache([]string{"client-a"})
-	for _, key := range []string{"json:default:client-a", "clash:client-a", "base:client-a"} {
+	for _, key := range affected {
+		// A render started before the change cannot put back the old profile.
+		subscriptionCacheSet(key, "late", nil, now, revision, time.Time{})
 		if _, _, ok := subscriptionCacheGet(key, now); ok {
-			t.Errorf("affected client cache survived: %s", key)
+			t.Errorf("affected %s subscription survived", key.format)
 		}
 	}
-	if body, _, ok := subscriptionCacheGet("json:default:client-b", now); !ok || body != "json:default:client-b" {
-		t.Fatalf("unrelated client cache was invalidated: body=%q ok=%v", body, ok)
+	if body, _, ok := subscriptionCacheGet(other, now); !ok || body != "other" {
+		t.Fatal("a different subscription with a matching suffix was invalidated")
 	}
 }

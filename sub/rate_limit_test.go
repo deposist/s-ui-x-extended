@@ -126,3 +126,25 @@ func performRateLimitRequestWithRemoteAddr(router *gin.Engine, remoteAddr string
 	router.ServeHTTP(recorder, req)
 	return recorder
 }
+
+func TestSubscriptionRateLimitHonorsConfiguredProxyBoundary(t *testing.T) {
+	router := newFormatRouter(t, map[string]string{"subRateLimitPerIP": "1"})
+	request := func(peer, forwarded, path string, want int) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodHead, path, nil)
+		req.RemoteAddr = peer
+		req.Header.Set("X-Forwarded-For", forwarded)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("%s via %s: status %d, want %d", forwarded, peer, rec.Code, want)
+		}
+	}
+	t.Setenv("SUI_TRUSTED_PROXIES", "")
+	request("192.0.2.1:4321", "203.0.113.1", "/sub/test-id", http.StatusOK)
+	request("192.0.2.1:4322", "203.0.113.2", "/json/test-id", http.StatusTooManyRequests)
+	t.Setenv("SUI_TRUSTED_PROXIES", "10.0.0.0/8")
+	request("10.1.2.3:4321", "203.0.113.1", "/sub/test-id", http.StatusOK)
+	request("10.1.2.3:4322", "203.0.113.2", "/clash/test-id", http.StatusOK)
+	request("10.1.2.3:4323", "203.0.113.2, 10.2.3.4", "/sub/test-id?format=json", http.StatusTooManyRequests)
+}

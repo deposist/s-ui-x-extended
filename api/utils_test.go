@@ -26,22 +26,6 @@ func makeContext(t *testing.T, remoteAddr, xff string) *gin.Context {
 	return c
 }
 
-func TestCanonicalClientIPNormalizesMappedAndRejectsZones(t *testing.T) {
-	cases := map[string]string{
-		"::ffff:192.0.2.10":   "192.0.2.10",
-		"[::ffff:192.0.2.10]": "192.0.2.10",
-		"2001:db8::1":         "2001:db8::1",
-		"fe80::1%eth0":        "",
-		"not-ip":              "",
-		"":                    "",
-	}
-	for input, want := range cases {
-		if got := canonicalClientIP(input); got != want {
-			t.Fatalf("canonicalClientIP(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
-
 func TestGetRemoteIpCanonicalizesMappedTransportPeer(t *testing.T) {
 	t.Setenv("SUI_TRUSTED_PROXIES", "")
 	c := makeContext(t, "[::ffff:203.0.113.5]:1234", "10.0.0.1")

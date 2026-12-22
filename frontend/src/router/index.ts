@@ -161,7 +161,8 @@ const snapshotSession = new SnapshotSession({
 
 router.beforeEach((to) => {
   if (to.path !== '/login') {
-    Data().selectClientScope(to.name === 'pages.home' ? 'top' : to.name === 'pages.clients' ? 'none' : 'all')
+    const paginatedClients = to.name === 'pages.clients' || to.name === 'pages.nodes'
+    Data().selectClientScope(to.name === 'pages.home' ? 'top' : paginatedClients ? 'none' : 'all')
     snapshotSession.enter()
   }
   else snapshotSession.leave()

@@ -54,10 +54,6 @@ func (s *ClientService) runtime() *Runtime {
 	return DefaultRuntime()
 }
 
-func (s *ClientService) setLastUpdate(value int64) {
-	s.runtime().updates().Set(value)
-}
-
 func decodeClientInbounds(clientID uint, raw json.RawMessage, operation string) ([]uint, bool) {
 	var inbounds []uint
 	if err := json.Unmarshal(raw, &inbounds); err != nil {
@@ -937,7 +933,7 @@ func (s *ClientService) DepleteClients() (inboundIds []uint, err error) {
 				return
 			}
 			if markerPending {
-				s.setLastUpdate(dt)
+				s.runtime().updates().Advance()
 				if invalidateSubscriptionCacheAfterSave != nil {
 					invalidateSubscriptionCacheAfterSave()
 				}

@@ -244,7 +244,7 @@ func (s *ConfigService) RefreshSubscriptions(ctx context.Context, force bool) er
 		if result.RowsAffected == 0 {
 			continue
 		} // A concurrent edit/deletion wins over this download.
-		s.setLastUpdate(time.Now().Unix())
+		s.runtime().updates().Advance()
 		realtime.Publish(realtime.TopicConfigInvalidated, nil)
 		if changed {
 			s.applyPostCommitCoreChanges(postCommitCorePlan{needsCoreRestart: true, restartReason: "subscription server configuration updated"})

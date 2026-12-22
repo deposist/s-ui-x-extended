@@ -3,12 +3,11 @@ package api
 import (
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"strings"
-	"sync"
 
 	"github.com/deposist/s-ui-x-extended/logger"
+	"github.com/deposist/s-ui-x-extended/network"
 	"github.com/deposist/s-ui-x-extended/service"
 	"github.com/deposist/s-ui-x-extended/util/redact"
 
@@ -21,51 +20,8 @@ type Msg struct {
 	Obj     interface{} `json:"obj"`
 }
 
-// getRemoteIp returns the client IP, walking the X-Forwarded-For chain from the
-// transport peer outward and returning the first hop that is not in the
-// configured list of trusted proxies. Without trusted proxies it always
-// returns the transport peer.
 func getRemoteIp(c *gin.Context) string {
-	remoteIP := canonicalClientIP(splitRemoteIP(c.Request.RemoteAddr))
-	if !isTrustedProxy(remoteIP) {
-		return remoteIP
-	}
-	value := c.GetHeader("X-Forwarded-For")
-	if value == "" {
-		return remoteIP
-	}
-	parts := strings.Split(value, ",")
-	// Walk right-to-left: strip trusted proxies.
-	for i := len(parts) - 1; i >= 0; i-- {
-		hop := canonicalClientIP(strings.TrimSpace(parts[i]))
-		if hop == "" {
-			continue
-		}
-		if !isTrustedProxy(hop) {
-			return hop
-		}
-	}
-	return remoteIP
-}
-
-func splitRemoteIP(addr string) string {
-	ip, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return strings.Trim(addr, "[]")
-	}
-	return strings.Trim(ip, "[]")
-}
-
-func canonicalClientIP(value string) string {
-	value = strings.TrimSpace(strings.Trim(value, "[]"))
-	if value == "" || strings.Contains(value, "%") {
-		return ""
-	}
-	addr, err := netip.ParseAddr(value)
-	if err != nil || addr.Zone() != "" {
-		return ""
-	}
-	return addr.Unmap().String()
+	return network.ClientIP(c.Request)
 }
 
 // RequestIsHTTPS reports whether the request arrived over HTTPS, trusting
@@ -74,10 +30,7 @@ func canonicalClientIP(value string) string {
 // decision (a spoofed X-Forwarded-Proto from an untrusted client must not
 // trigger HSTS).
 func RequestIsHTTPS(c *gin.Context) bool {
-	if c.Request.TLS != nil {
-		return true
-	}
-	return isTrustedProxy(canonicalClientIP(splitRemoteIP(c.Request.RemoteAddr))) && strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
+	return network.RequestIsHTTPS(c.Request)
 }
 
 // cookieSameSiteNoneRequested reports whether the operator asked for
@@ -130,62 +83,6 @@ func resolveCookieSameSite(settingService *service.SettingService) http.SameSite
 		}
 	}
 	return http.SameSiteLaxMode
-}
-
-var (
-	trustedProxiesMu     sync.Mutex
-	trustedProxiesRaw    string
-	trustedProxiesParsed []netip.Prefix
-)
-
-func parseTrustedProxies() []netip.Prefix {
-	raw := os.Getenv("SUI_TRUSTED_PROXIES")
-	trustedProxiesMu.Lock()
-	defer trustedProxiesMu.Unlock()
-	if raw == trustedProxiesRaw {
-		return trustedProxiesParsed
-	}
-	trustedProxiesRaw = raw
-	if raw == "" {
-		trustedProxiesParsed = nil
-		return nil
-	}
-	var parsed []netip.Prefix
-	for _, item := range strings.Split(raw, ",") {
-		item = strings.TrimSpace(item)
-		if item == "" {
-			continue
-		}
-		if prefix, err := netip.ParsePrefix(item); err == nil {
-			parsed = append(parsed, prefix)
-			continue
-		}
-		if itemAddr, err := netip.ParseAddr(item); err == nil {
-			itemAddr = itemAddr.Unmap()
-			parsed = append(parsed, netip.PrefixFrom(itemAddr, itemAddr.BitLen()))
-			continue
-		}
-		logger.Warningf("invalid SUI_TRUSTED_PROXIES entry: %q", item)
-	}
-	trustedProxiesParsed = parsed
-	return parsed
-}
-
-func isTrustedProxy(remoteIP string) bool {
-	prefixes := parseTrustedProxies()
-	if len(prefixes) == 0 {
-		return false
-	}
-	addr, err := netip.ParseAddr(canonicalClientIP(remoteIP))
-	if err != nil {
-		return false
-	}
-	for _, prefix := range prefixes {
-		if prefix.Contains(addr) {
-			return true
-		}
-	}
-	return false
 }
 
 func getHostname(c *gin.Context) string {

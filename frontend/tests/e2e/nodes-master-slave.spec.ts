@@ -22,12 +22,13 @@ async function openPanel(browser: Browser, panel: Panel, mobile = false) {
   await page.locator('button[type=submit]').click()
   await page.waitForURL(panel.url)
   await page.goto('nodes')
-  await openPanelRole(page)
+  await page.getByRole('button', { name: 'Pair panels', exact: true }).click()
+  await expect(page.getByText('Current role: Standalone')).toBeVisible()
   return { context, page }
 }
 
 async function openPanelRole(page: Page) {
-  const role = page.getByRole('button', { name: 'Panel role', exact: true })
+  const role = page.getByRole('button', { name: 'Panel pairing and roles', exact: true })
   await role.focus()
   await role.press('Enter')
   await expect(page.getByText(/^Current role:/)).toBeVisible()
@@ -45,12 +46,17 @@ test('HTTPS Master and mobile Slave pair, probe traffic and preview an assignmen
     const invitation = await master.page.getByLabel('Copy invitation', { exact: true }).inputValue()
     expect(invitation.startsWith(`s-ui-node v1 ${stand.master.url} `)).toBe(true)
     const pasted = slave.page.getByLabel('Paste invitation')
+    await pasted.fill(invitation)
+    await slave.page.getByRole('button', { name: 'Read invitation' }).click()
+    await expect(slave.page.getByLabel('Master HTTPS address')).toHaveValue(stand.master.url)
     await pasted.fill(invitation.replace('v1 ', 'v2 '))
     await slave.page.getByRole('button', { name: 'Read invitation' }).click()
     await expect(slave.page.getByText('Paste a version 1 invitation with a valid HTTPS address.')).toBeVisible()
+    await expect(slave.page.getByLabel('Master HTTPS address')).toHaveValue('')
+    await expect(slave.page.getByLabel('Pairing code', { exact: true })).toHaveValue('')
     await pasted.fill(invitation)
     await slave.page.getByRole('button', { name: 'Read invitation' }).click()
-    await expect(slave.page.getByLabel('Master panel HTTPS address')).toHaveValue(stand.master.url)
+    await expect(slave.page.getByLabel('Master HTTPS address')).toHaveValue(stand.master.url)
     await slave.page.getByRole('button', { name: 'Pair as Slave' }).click()
     await expect(slave.page.getByText('Current role: Slave', { exact: true })).toBeVisible()
     expect(await slave.page.evaluate(secret => {
@@ -109,6 +115,18 @@ test('HTTPS Master and mobile Slave pair, probe traffic and preview an assignmen
       if (!link || new URL(link).port !== String(stand.inboundPort)) return false
       return spawnSync(stand.executable, ['check-vless'], { input: link, timeout: 6000, windowsHide: true }).status === 0
     }, { timeout: 55_000 }).toBe(true)
+    const base = new URL(subscription)
+    const subID = base.pathname.split('/').at(-1)
+    for (const [format, accept] of [['json', 'application/json'], ['clash', 'application/yaml']] as const) {
+      const negotiated = await master.page.request.get(subscription, { headers: { Accept: accept } })
+      const explicit = await master.page.request.get(new URL(`/${format}/${subID}`, base).href)
+      const query = await master.page.request.get(subscription, { params: { format } })
+      expect([negotiated.status(), explicit.status(), query.status()]).toEqual([200, 200, 200])
+      expect(negotiated.headers()['content-type']).toContain(accept)
+      const body = await negotiated.text()
+      expect(body.includes(String(stand.inboundPort))).toBe(true)
+      expect(body === await explicit.text() && body === await query.text()).toBe(true)
+    }
     await master.page.goto('clients')
     await clientRow.getByRole('button', { name: 'Diagnose' }).click()
     await expect(master.page.getByRole('heading', { name: 'Node assignments' })).toBeVisible()

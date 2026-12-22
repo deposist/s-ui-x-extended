@@ -28,7 +28,16 @@ type fleetNode struct {
 	roles   model.NodeLimiterTags
 }
 
+func (s *NodeService) fleetManagerReady() bool {
+	instance := s.runtime().Core()
+	return instance != nil && instance.WithFleetManager(func(CM.Manager) error { return nil }) == nil
+}
+
 func (s *NodeService) ProjectFleet() error {
+	// Standalone panels and paired Slaves need no fleet database snapshot.
+	if !s.fleetManagerReady() {
+		return nil
+	}
 	projectionMu.Lock()
 	defer projectionMu.Unlock()
 	state, err := s.loadFleetState()

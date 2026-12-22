@@ -134,7 +134,8 @@ func (p *peerProbes) exchange(nodeUUID, digest, ack string, now time.Time) *peer
 }
 
 func (s *NodeService) StartPeerProbe(nodeUUID string, inboundID uint) (PeerProbeResult, error) {
-	node, err := editablePeerInbound(s.db(), nodeUUID, inboundID)
+	db := s.db()
+	node, err := editablePeerInbound(db, nodeUUID, inboundID)
 	if err != nil {
 		return PeerProbeResult{}, err
 	}
@@ -170,11 +171,16 @@ func (s *NodeService) StartPeerProbe(nodeUUID string, inboundID uint) (PeerProbe
 		probes.jobs = make(map[peerProbeKey]*peerProbeJob)
 	}
 	key := peerProbeKey{nodeUUID: nodeUUID, inboundID: inboundID}
+	digest := peerInventoryDigest(node.Inventory, node.LinkHost)
 	now := s.peerTime()
 	active := 0
 	for existing, job := range probes.jobs {
+		if job.db != db {
+			delete(probes.jobs, existing)
+			continue
+		}
 		if job.result.Result == "running" {
-			if existing == key {
+			if existing == key && job.inventoryDigest == digest {
 				return job.result, nil
 			}
 			if existing.nodeUUID == nodeUUID {
@@ -188,11 +194,11 @@ func (s *NodeService) StartPeerProbe(nodeUUID string, inboundID uint) (PeerProbe
 	if active >= maxNodeProbes || (len(probes.jobs) >= 512 && probes.jobs[key] == nil) {
 		return PeerProbeResult{}, errors.New("too many node checks; try again later")
 	}
-	if last := probes.jobs[key]; last != nil && now.Unix()-last.result.CheckedAt < 10 {
+	if last := probes.jobs[key]; last != nil && last.inventoryDigest == digest && now.Unix()-last.result.CheckedAt < 10 {
 		return last.result, nil
 	}
 	result := PeerProbeResult{InboundID: inboundID, Stage: "admission", Result: "running", CheckedAt: now.Unix(), From: "master"}
-	job := &peerProbeJob{result: result, inventoryDigest: nodeSecretDigest(node.LinkHost + "\x00" + string(node.Inventory)), ready: make(chan struct{}, 1), db: s.db()}
+	job := &peerProbeJob{result: result, inventoryDigest: digest, ready: make(chan struct{}, 1), db: db}
 	probes.jobs[key] = job
 	go probes.run(key, job, inbound, node.LinkHost, control, roots, os.Getenv("SUI_NODE_PROBE_LOOPBACK") == "1")
 	return result, nil
@@ -282,7 +288,7 @@ func storePeerProbe(db *gorm.DB, key peerProbeKey, digest string, result PeerPro
 		if err != nil {
 			return err
 		}
-		if digest != nodeSecretDigest(node.LinkHost+"\x00"+string(node.Inventory)) {
+		if digest != peerInventoryDigest(node.Inventory, node.LinkHost) {
 			return nil
 		}
 		row := model.PeerProbeSnapshot{NodeUUID: key.nodeUUID, InboundID: key.inboundID, Stage: result.Stage, Result: result.Result,
@@ -292,7 +298,7 @@ func storePeerProbe(db *gorm.DB, key peerProbeKey, digest string, result PeerPro
 }
 
 func collectNodeProbeResults(db *gorm.DB, tracker *peerProbes, node *model.Node) []PeerProbeResult {
-	digest := nodeSecretDigest(node.LinkHost + "\x00" + string(node.Inventory))
+	digest := peerInventoryDigest(node.Inventory, node.LinkHost)
 	results := tracker.results(node.UUID, digest)
 	var stored []model.PeerProbeSnapshot
 	if db.Where("node_uuid = ? AND inventory_digest = ?", node.UUID, digest).Order("inbound_id").Find(&stored).Error != nil {

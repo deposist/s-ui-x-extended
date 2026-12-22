@@ -91,4 +91,20 @@ func TestLoadDataReturnsAuthoritativeRevisionForFullAndUnchangedResponses(t *tes
 	if _, ok := unchanged["config"]; ok {
 		t.Fatalf("unchanged response unexpectedly included config: %#v", unchanged)
 	}
+
+	client := model.Client{Enable: true, Name: "revision", Inbounds: []byte("[]"), SubSecret: "old"}
+	if err := database.GetDB().Create(&client).Error; err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := apiService.ClientService.RotateSubSecret(strconv.FormatUint(uint64(client.Id), 10)); err != nil {
+			t.Fatal(err)
+		}
+		changed := load("http://panel.example/api/load?lu=" + strconv.FormatInt(revision, 10))
+		next, ok := changed["revision"].(int64)
+		if !ok || next <= revision || changed["config"] == nil {
+			t.Fatalf("client update missed: revision %d -> %d", revision, next)
+		}
+		revision = next
+	}
 }

@@ -382,3 +382,25 @@ func TestSubEnumerationCapacityPreservesTrackedAttacker(t *testing.T) {
 		t.Fatal("new spraying key should not displace an active tracked key")
 	}
 }
+
+func TestSubscriptionClientInfoShowsQuotaAndExpiry(t *testing.T) {
+	now := time.Now().Unix()
+	for _, tc := range []struct {
+		client model.Client
+		want   string
+	}{
+		{model.Client{}, " (unlimited)"},
+		{model.Client{Volume: 100, Up: 40, Down: 60}, " (0.00B left)"},
+		{model.Client{Volume: 100, Up: 1<<63 - 1, Down: 10}, " (0.00B left)"},
+		{model.Client{Volume: 2 << 30, Down: 1 << 30}, " (1.00GB left)"},
+		{model.Client{Volume: 1 << 50}, " (1.00PB left)"},
+		{model.Client{Volume: 1 << 60}, " (1.00EB left)"},
+		{model.Client{Expiry: now - 60}, " (expired)"},
+		{model.Client{Expiry: now + 3600}, " (less than 1 day left)"},
+		{model.Client{Expiry: now + 90_000}, " (1 day left)"},
+	} {
+		if got := (&SubService{}).getClientInfo(&tc.client); got != tc.want {
+			t.Errorf("client info = %q, want %q", got, tc.want)
+		}
+	}
+}

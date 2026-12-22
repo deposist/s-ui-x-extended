@@ -1,11 +1,14 @@
 package sub
 
 import (
+	"errors"
+	"net/http"
 	"sync"
 	"time"
 
 	"github.com/deposist/s-ui-x-extended/database"
 	"github.com/deposist/s-ui-x-extended/logger"
+	"github.com/deposist/s-ui-x-extended/network"
 	"github.com/deposist/s-ui-x-extended/service"
 	"github.com/deposist/s-ui-x-extended/util"
 
@@ -93,95 +96,66 @@ func NewSubHandler(g *gin.RouterGroup) {
 
 func (s *SubHandler) initRouter(g *gin.RouterGroup) {
 	g.Use(rateLimitMiddleware())
-	g.GET("/:subid", s.subs)
-	g.HEAD("/:subid", s.subHeaders)
-	g.GET("/json/:subid", s.json)
-	g.HEAD("/json/:subid", s.subHeaders)
-	g.GET("/clash/:subid", s.clash)
-	g.HEAD("/clash/:subid", s.subHeaders)
+	s.register(g, "/:subid", "")
+	s.register(g, "/json/:subid", formatJSON)
+	s.register(g, "/clash/:subid", formatClash)
 }
 
-func (s *SubHandler) subs(c *gin.Context) {
-	format, isFormat := c.GetQuery("format")
-	if isFormat {
-		switch format {
-		case "json":
-			s.json(c)
-		case "clash":
-			s.clash(c)
-		default:
-			c.String(400, "Error!")
+func (s *SubHandler) register(g *gin.RouterGroup, path string, fixed subscriptionFormat) {
+	g.Match([]string{http.MethodGet, http.MethodHead}, path, func(c *gin.Context) {
+		format := fixed
+		if format == "" {
+			if query, ok := c.GetQuery("format"); ok {
+				format = subscriptionFormat(query)
+				if format != formatJSON && format != formatClash {
+					subscriptionError(c, http.StatusBadRequest)
+					return
+				}
+			} else {
+				c.Writer.Header().Add("Vary", "Accept, User-Agent")
+				format = negotiatedFormat(c.Request)
+			}
 		}
-		return
-	}
-	if !s.subLinkEnabled(c) {
+		s.serve(c, format)
+	})
+}
+
+func (s *SubHandler) serve(c *gin.Context, format subscriptionFormat) {
+	subID := c.Param("subid")
+	if c.Request.Method == http.MethodHead {
+		if err := format.checkEnabled(&s.SettingService); err != nil {
+			s.writeError(c, err)
+			return
+		}
+		client, err := s.SubService.getClientBySubId(subID)
+		if err != nil {
+			s.writeError(c, err)
+			return
+		}
+		s.addHeaders(c, buildClientHeaders(client, cachedSubDisplaySettings(&s.SettingService, time.Now())))
+		c.Header("Content-Type", format.contentType())
+		c.Status(http.StatusOK)
 		return
 	}
 
-	var headers []string
 	var result *string
+	var headers []string
 	var err error
-	subId := c.Param("subid")
-	result, headers, err = s.SubService.GetSubs(subId)
+	switch format {
+	case formatJSON:
+		result, headers, err = s.JsonService.GetJson(subID, "json")
+	case formatClash:
+		result, headers, err = s.ClashService.GetClash(subID)
+	case formatLink:
+		result, headers, err = s.SubService.GetSubs(subID)
+	}
 	if err != nil || result == nil {
-		logger.Error(err)
 		s.writeError(c, err)
 		return
 	}
-
-	s.writeResult(c, result, headers)
-}
-
-func (s *SubHandler) json(c *gin.Context) {
-	result, headers, err := s.JsonService.GetJson(c.Param("subid"), "json")
-	if err != nil || result == nil {
-		logger.Error(err)
-		s.writeError(c, err)
-		return
-	}
-	s.writeResult(c, result, headers)
-}
-
-func (s *SubHandler) clash(c *gin.Context) {
-	result, headers, err := s.ClashService.GetClash(c.Param("subid"))
-	if err != nil || result == nil {
-		logger.Error(err)
-		s.writeError(c, err)
-		return
-	}
-	s.writeResult(c, result, headers)
-}
-
-func (s *SubHandler) subHeaders(c *gin.Context) {
-	if !s.subLinkEnabled(c) {
-		return
-	}
-	subId := c.Param("subid")
-	client, err := s.SubService.getClientBySubId(subId)
-	if err != nil {
-		logger.Error(err)
-		s.writeError(c, err)
-		return
-	}
-
-	headers := buildClientHeaders(client, cachedSubDisplaySettings(&s.SettingService, time.Now()))
 	s.addHeaders(c, headers)
-
-	c.Status(200)
-}
-
-func (s *SubHandler) subLinkEnabled(c *gin.Context) bool {
-	enabled, err := s.SettingService.GetSubLinkEnable()
-	if err != nil {
-		logger.Error(err)
-		s.writeError(c, err)
-		return false
-	}
-	if !enabled {
-		c.String(404, "Not Found")
-		return false
-	}
-	return true
+	c.Header("Content-Type", format.contentType())
+	c.String(http.StatusOK, *result)
 }
 
 func (s *SubHandler) addHeaders(c *gin.Context, headers []string) {
@@ -203,18 +177,28 @@ func (s *SubHandler) addHeaders(c *gin.Context, headers []string) {
 	}
 }
 
-func (s *SubHandler) writeResult(c *gin.Context, result *string, headers []string) {
-	s.addHeaders(c, headers)
-	c.String(200, *result)
+func (s *SubHandler) writeError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, errSubscriptionDisabled):
+		subscriptionError(c, http.StatusNotFound)
+	case database.IsNotFound(err):
+		noteSubNotFound(network.ClientIP(c.Request))
+		subscriptionError(c, http.StatusNotFound)
+	default:
+		logger.Error(err)
+		subscriptionError(c, http.StatusBadRequest)
+	}
 }
 
-func (s *SubHandler) writeError(c *gin.Context, err error) {
-	if database.IsNotFound(err) {
-		noteSubNotFound(c.ClientIP())
-		c.String(404, "Not Found")
-		return
+func subscriptionError(c *gin.Context, status int) {
+	c.Header("Content-Type", "text/plain; charset=utf-8")
+	if c.Request.Method == http.MethodHead {
+		c.Status(status)
+	} else if status == http.StatusNotFound {
+		c.String(status, "Not Found")
+	} else {
+		c.String(status, "Error!")
 	}
-	c.String(400, "Error!")
 }
 
 func safeSubscriptionHeaders(headers []string) []string {

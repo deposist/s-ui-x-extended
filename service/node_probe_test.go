@@ -101,3 +101,51 @@ func TestNodeProbeChecksHTTPSViaScopedVLESS(t *testing.T) {
 		t.Fatal("probe credential stayed active after cleanup")
 	}
 }
+
+func TestPeerCheckCooldownAppliesOnlyToCurrentAddress(t *testing.T) {
+	db := initNodeTestDB(t)
+	s := &NodeService{Runtime: NewRuntime(nil)}
+	if err := s.SetMaster(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SUI_NODE_PROBE_URL", "https://127.0.0.1/")
+	t.Setenv("SUI_NODE_PROBE_CA_FILE", "")
+	t.Setenv("SUI_NODE_PROBE_LOOPBACK", "")
+	inventory, err := json.Marshal(NodeInventory{Inbounds: []NodeInventoryInbound{{
+		ID: 17, Type: "vless", Tag: "test", PeerLink: &peerPublicLink{Port: 443},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := model.Node{UUID: "probe-node", Name: "test", LinkHost: "127.0.0.1", Inventory: inventory, Enabled: true, EnrollmentDigest: "paired", PeerLeaseCapable: true}
+	if err := db.Create(&node).Error; err != nil {
+		t.Fatal(err)
+	}
+	key := peerProbeKey{nodeUUID: node.UUID, inboundID: 17}
+	recent := PeerProbeResult{InboundID: 17, Stage: "https", Result: "success", CheckedAt: time.Now().Unix()}
+	s.runtime().nodeProbes.jobs = map[peerProbeKey]*peerProbeJob{
+		key: {db: db, inventoryDigest: peerInventoryDigest(inventory, node.LinkHost), result: recent},
+	}
+	if got, err := s.StartPeerProbe(node.UUID, 17); err != nil || got != recent {
+		t.Fatalf("expected the recent check on the same address: %+v %v", got, err)
+	}
+	if err := db.Model(&node).Update("link_host", "127.0.0.2").Error; err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.StartPeerProbe(node.UUID, 17); err != nil || got.Result != "running" {
+		t.Fatalf("new address reused a previous result: %+v %v", got, err)
+	}
+	// Loopback is ineligible here, so the worker must finish without dialing.
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var count int64
+		if err := db.Model(&model.PeerProbeSnapshot{}).Where("node_uuid = ? AND result = ?", node.UUID, "address_rejected").Count(&count).Error; err != nil {
+			t.Fatal(err)
+		}
+		if count == 1 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("missing result for changed address")
+}

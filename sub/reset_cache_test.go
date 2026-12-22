@@ -19,7 +19,7 @@ func TestResetCachesClearsDatabaseBackedSubscriptionCaches(t *testing.T) {
 	})
 
 	now := time.Now()
-	const key = "json:default:client-a"
+	key := subscriptionCacheKey{formatJSON, "client-a"}
 	subscriptionCacheSet(key, "cached", nil, now, subscriptionCacheRevision(), time.Time{})
 	subDisplaySettingsCache.Lock()
 	subDisplaySettingsCache.value.title = "stale title"

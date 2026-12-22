@@ -35,11 +35,19 @@ func NewLastUpdateStore() *LastUpdateStore {
 	return &LastUpdateStore{}
 }
 
-func (s *LastUpdateStore) Set(value int64) {
+// Advance gives every commit a distinct cursor, including writes in the same
+// clock tick. Unix microseconds fit in a JavaScript safe integer.
+func (s *LastUpdateStore) Advance() {
 	if s == nil {
 		return
 	}
-	s.value.Store(value)
+	now := time.Now().UnixMicro()
+	for {
+		last := s.value.Load()
+		if s.value.CompareAndSwap(last, max(now, last+1)) {
+			return
+		}
+	}
 }
 
 func (s *LastUpdateStore) Get() int64 {
@@ -47,6 +55,14 @@ func (s *LastUpdateStore) Get() int64 {
 		return 0
 	}
 	return s.value.Load()
+}
+
+func (s *LastUpdateStore) snapshotRevision() int64 {
+	if s != nil && s.Get() == 0 {
+		// A first snapshot must never overwrite a commit racing with it.
+		s.value.CompareAndSwap(0, time.Now().UnixMicro())
+	}
+	return s.Get()
 }
 
 type Runtime struct {

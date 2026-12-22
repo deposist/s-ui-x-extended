@@ -53,17 +53,24 @@ func (s *ClientService) RotateSubSecret(id string) (string, error) {
 	if err != nil || clientID == 0 {
 		return "", common.NewError("invalid client id")
 	}
-	db := database.GetDB()
-	var client model.Client
-	if err := db.Model(model.Client{}).Select("id, name").Where("id = ?", clientID).First(&client).Error; err != nil {
-		return "", err
-	}
 	newSecret, err := uuid.NewV4()
 	if err != nil {
 		return "", err
 	}
-	if err := db.Model(model.Client{}).Where("id = ?", client.Id).Update("sub_secret", newSecret.String()).Error; err != nil {
+	var client model.Client
+	err = database.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := RequireLocalClientWrites(tx); err != nil {
+			return err
+		}
+		if err := tx.Select("id, name, sub_secret").Where("id = ?", clientID).First(&client).Error; err != nil {
+			return err
+		}
+		return tx.Model(&model.Client{}).Where("id = ?", client.Id).Update("sub_secret", newSecret.String()).Error
+	})
+	if err != nil {
 		return "", err
 	}
+	invalidateClientSubscriptions([]string{client.SubSecret})
+	s.runtime().updates().Advance()
 	return client.Name, nil
 }

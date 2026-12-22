@@ -18,11 +18,7 @@ import (
 // node reconnects, which is exactly what the UI should show.
 func (s *NodeService) SyncInventory() (int, error) {
 	db := s.db()
-	if db == nil {
-		return 0, nil
-	}
-	coreInstance := s.runtime().Core()
-	if coreInstance == nil {
+	if db == nil || !s.fleetManagerReady() {
 		return 0, nil
 	}
 	var nodes []model.Node
@@ -35,7 +31,7 @@ func (s *NodeService) SyncInventory() (int, error) {
 	// The list endpoint syncs on every load, so only rows that actually changed
 	// are written: a settled fleet must not rewrite every node row each time.
 	changed := make(map[string]json.RawMessage, len(nodes))
-	err := coreInstance.WithFleetManager(func(manager CM.Manager) error {
+	err := s.withManager(func(manager CM.Manager) error {
 		reader, ok := manager.(interface {
 			GetNodeHello(string) (CM.NodeHello, bool)
 		})
@@ -73,6 +69,7 @@ func (s *NodeService) SyncInventory() (int, error) {
 	}); err != nil {
 		return 0, err
 	}
+	invalidateNodeSubscriptions()
 	return len(changed), nil
 }
 

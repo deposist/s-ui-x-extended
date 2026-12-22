@@ -46,6 +46,10 @@ func startFleetTestCore(t *testing.T) *core.Core {
 func TestSyncInventoryStoresAnnouncedInventory(t *testing.T) {
 	db := initNodeTestDB(t)
 	nodes := &NodeService{Runtime: NewRuntime(startFleetTestCore(t))}
+	setup, err := nodes.PanelSetup()
+	if err != nil || !setup.FleetReady {
+		t.Fatalf("expected running fleet manager: %v, ready=%t", err, setup.FleetReady)
+	}
 	created, err := nodes.Create(model.Node{Name: "DE", LinkHost: "de.example.com", Enabled: true})
 	if err != nil {
 		t.Fatal(err)

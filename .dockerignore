@@ -14,20 +14,30 @@ sui
 web/html
 main
 tmp
+.tmp/
+test-db/
+tests/baseline/
 .sync*
 *.tar.gz
 .kiro/
 frontend/.vite
 
-# local env files
-.env
-.env.*
-!.env.example
-.env.local
-.env.*.local
+# Keep runtime data and credentials out of the build context.
+**/.env
+**/.env.*
+!**/.env.example
+**/initial-admin.txt
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
 
 # Log files
-*.log*
+**/*.log
+**/*.log.*
 .cache
 
 # Editor directories and files

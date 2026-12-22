@@ -2,12 +2,11 @@ package sub
 
 import (
 	"net/http"
-	"net/netip"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/deposist/s-ui-x-extended/network"
 	"github.com/deposist/s-ui-x-extended/service"
 
 	"github.com/gin-gonic/gin"
@@ -40,10 +39,7 @@ var (
 
 func rateLimitMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		ip := canonicalClientIP(c.ClientIP())
-		if ip == "" {
-			ip = c.ClientIP()
-		}
+		ip := network.ClientIP(c.Request)
 		now := time.Now()
 		limit := currentRateLimitRequests(now)
 		rateLimitMu.Lock()
@@ -58,10 +54,8 @@ func rateLimitMiddleware() gin.HandlerFunc {
 			enforceRateLimitBucketCapLocked()
 		}
 		allowed := bucket.count <= limit
-		retryAfter := int(bucket.windowStart.Add(rateLimitWindow).Sub(now).Seconds())
-		if retryAfter <= 0 {
-			retryAfter = int(rateLimitWindow / time.Second)
-		}
+		remaining := bucket.windowStart.Add(rateLimitWindow).Sub(now)
+		retryAfter := int((remaining + time.Second - 1) / time.Second)
 		rateLimitMu.Unlock()
 
 		if !allowed {
@@ -71,18 +65,6 @@ func rateLimitMiddleware() gin.HandlerFunc {
 		}
 		c.Next()
 	}
-}
-
-func canonicalClientIP(value string) string {
-	value = strings.TrimSpace(strings.Trim(value, "[]"))
-	if value == "" || strings.Contains(value, "%") {
-		return ""
-	}
-	addr, err := netip.ParseAddr(value)
-	if err != nil || addr.Zone() != "" {
-		return ""
-	}
-	return addr.Unmap().String()
 }
 
 func clearRateLimitSettingCache() {

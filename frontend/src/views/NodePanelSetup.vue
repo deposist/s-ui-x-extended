@@ -1,6 +1,6 @@
 <template>
-  <v-expansion-panels class="mb-4">
-    <v-expansion-panel :title="$t('nodes.setup.title')" elevation="0" class="border">
+  <v-expansion-panels ref="panels" v-model="expanded" class="node-setup mb-4">
+    <v-expansion-panel value="pair" :title="$t('nodes.setup.title')" elevation="0" class="border">
       <v-expansion-panel-text>
         <div v-if="panel">
           <div class="mb-4" role="status">{{ $t(`nodes.setup.role.${panel.role}`) }}</div>
@@ -18,6 +18,7 @@
               :hint="$t('nodes.setup.inviteHelp')" :model-value="invitation" persistent-hint readonly
             />
             <p v-if="inviteExpiresAt">{{ $t('nodes.setup.inviteExpires', { time: new Date(inviteExpiresAt * 1000).toLocaleString() }) }}</p>
+            <p v-if="invitation && !invitationText" class="mt-2">{{ $t('nodes.setup.inviteHTTPS') }}</p>
             <v-text-field v-if="invitationText" :label="$t('nodes.setup.copy')" :model-value="invitationText" readonly />
             <v-btn v-if="invitationText && canCopy" class="mt-2" variant="text" @click="copyInvitation">
               {{ $t(copied ? 'nodes.setup.copied' : 'nodes.setup.copy') }}
@@ -27,7 +28,8 @@
           <h2 class="text-h6">Slave</h2>
           <p class="mb-3">{{ $t('nodes.setup.slaveHelp') }}</p>
           <form v-if="panel.role !== 'slave'" @submit.prevent="join">
-            <v-text-field v-model="pastedInvitation" :label="$t('nodes.setup.pasteInvitation')" :error-messages="pasteError ? [$t('nodes.setup.invalidInvitation')] : []" autocomplete="off" type="password" @paste.prevent="importInvitation($event.clipboardData?.getData('text/plain') ?? '')" @update:model-value="pasteError = false" />
+            <p class="mb-3">{{ $t('nodes.setup.beforeJoin') }}</p>
+            <v-text-field v-model="pastedInvitation" :label="$t('nodes.setup.pasteInvitation')" :error-messages="pasteError ? [$t('nodes.setup.invalidInvitation')] : []" autocomplete="off" type="password" @paste.prevent="importInvitation($event.clipboardData?.getData('text/plain') ?? '')" @update:model-value="onInvitationInput" />
             <v-btn v-if="pastedInvitation" type="button" variant="text" @click="importInvitation(pastedInvitation)">{{ $t('nodes.setup.importInvitation') }}</v-btn>
             <v-text-field v-model="masterUrl" :label="$t('nodes.setup.url')" placeholder="https://master.example/panel/" required />
             <v-text-field v-model="code" :label="$t('nodes.setup.code')" autocomplete="off" maxlength="64" type="password" required />
@@ -64,13 +66,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HttpUtils from '@/plugins/httputil'
 import { getBaseUrl } from '@/plugins/base-url'
 import { createNodeInvitation, parseNodeInvitation } from './nodeInvitation'
 
-const emit = defineEmits<{ 'role-change': [role: string] }>()
+const emit = defineEmits<{
+  'role-change': [role: string]
+  'fleet-ready': [ready: boolean]
+}>()
+const panels = ref<{ $el: HTMLElement }>()
+const expanded = ref<string>()
+defineExpose({
+  async open() {
+    expanded.value = 'pair'
+    await nextTick()
+    panels.value?.$el.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus()
+  },
+})
 const panel = ref<{ role: 'standalone' | 'master' | 'slave'; uuid?: string; masterUrl?: string; lastSync?: number; syncError?: string; publicHost?: string; compatibleInbounds?: { id: number; type: string; tag: string }[] }>()
 const loading = ref(false)
 const busy = ref(false)
@@ -111,6 +125,7 @@ async function load() {
       panel.value = response.obj
       publicHost.value = response.obj.publicHost ?? ''
       emit('role-change', response.obj.role)
+      emit('fleet-ready', response.obj.fleetReady !== false)
     }
   } finally {
     loading.value = false
@@ -146,7 +161,11 @@ async function submit(action: 'master' | 'invite' | 'join' | 'unlink' | 'hostnam
 }
 
 const invite = () => submit('invite')
-const join = () => submit('join', { masterUrl: masterUrl.value.trim(), code: code.value.trim() })
+function join() {
+  if (pastedInvitation.value) importInvitation(pastedInvitation.value)
+  if (!masterUrl.value.trim() || !code.value.trim()) return
+  return submit('join', { masterUrl: masterUrl.value.trim(), code: code.value.trim() })
+}
 const unlink = () => {
   if (window.confirm(t('nodes.setup.unlinkConfirm'))) void submit('unlink')
 }
@@ -160,15 +179,37 @@ async function copyInvitation() {
   }
 }
 
+function onInvitationInput(text: string) {
+  pasteError.value = false
+  if (text) {
+    masterUrl.value = ''
+    code.value = ''
+  }
+}
+
 function importInvitation(text: string) {
   const parsed = parseNodeInvitation(text)
   pasteError.value = parsed == null
   pastedInvitation.value = ''
-  if (parsed) {
-    masterUrl.value = parsed.masterUrl
-    code.value = parsed.code
-  }
+  masterUrl.value = parsed?.masterUrl ?? ''
+  code.value = parsed?.code ?? ''
 }
 
 onMounted(load)
 </script>
+
+<style scoped>
+.node-setup {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .node-setup :deep(.v-btn:not(.v-btn--icon)) {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    padding-block: 8px;
+    white-space: normal;
+  }
+}
+</style>

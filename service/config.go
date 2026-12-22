@@ -82,10 +82,15 @@ var removeEndpointsFromCoreAfterSave = func(s *ConfigService, tags []string) err
 
 var invalidateClientPolicyCacheAfterSave = ipmonitor.InvalidateAllCache
 var invalidateSubscriptionCacheAfterSave func()
+var invalidateSubscriptionSettingsAfterSave func()
 var invalidateClientSubscriptionCacheAfterSave func([]string)
 
 func RegisterSubscriptionCacheInvalidator(fn func()) {
 	invalidateSubscriptionCacheAfterSave = fn
+}
+
+func RegisterSubscriptionSettingsInvalidator(fn func()) {
+	invalidateSubscriptionSettingsAfterSave = fn
 }
 
 func RegisterClientSubscriptionCacheInvalidator(fn func([]string)) {
@@ -351,14 +356,18 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 			if invalidateClientPolicyCache {
 				invalidateClientPolicyCacheAfterSave()
 			}
-			if obj == "clients" && invalidateClientSubscriptionCacheAfterSave != nil {
-				invalidateClientSubscriptionCacheAfterSave(clientSubscriptionIDs)
+			// Drop the settings snapshot before advancing the output cache revision.
+			if obj == "settings" && invalidateSubscriptionSettingsAfterSave != nil {
+				invalidateSubscriptionSettingsAfterSave()
+			}
+			if obj == "clients" {
+				invalidateClientSubscriptions(clientSubscriptionIDs)
 			} else if invalidateSubscriptionCacheAfterSave != nil {
 				invalidateSubscriptionCacheAfterSave()
 			}
 			// Advance the change marker only after the tx actually committed,
 			// so a failed commit cannot make CheckChanges report phantom changes.
-			s.setLastUpdate(time.Now().Unix())
+			s.runtime().updates().Advance()
 			realtime.Publish(realtime.TopicConfigInvalidated, nil)
 			if obj == "clients" {
 				(&NodeService{Runtime: s.runtime()}).projectFleetOrWarn("client save")
@@ -387,6 +396,14 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	}
 
 	return objs, nil
+}
+
+func invalidateClientSubscriptions(ids []string) {
+	if invalidateClientSubscriptionCacheAfterSave != nil {
+		invalidateClientSubscriptionCacheAfterSave(ids)
+	} else if invalidateSubscriptionCacheAfterSave != nil {
+		invalidateSubscriptionCacheAfterSave()
+	}
 }
 
 func clientSubscriptionCacheIDs(obj string, data json.RawMessage) []string {
@@ -767,22 +784,11 @@ func (s *ConfigService) CheckChanges(lu string) (bool, error) {
 	if lu == "" {
 		return true, nil
 	}
-	lastUpdate := s.getLastUpdate()
-	if lastUpdate == 0 {
-		db := database.GetDB()
-		var count int64
-		intLu, err := strconv.ParseInt(lu, 10, 64)
-		if err != nil {
-			return false, err
-		}
-		err = db.Model(model.Changes{}).Where("date_time > ?", intLu).Count(&count).Error
-		if err == nil {
-			s.setLastUpdate(time.Now().Unix())
-		}
-		return count > 0, err
+	cursor, err := strconv.ParseInt(lu, 10, 64)
+	if err != nil {
+		return false, err
 	}
-	intLu, err := strconv.ParseInt(lu, 10, 64)
-	return lastUpdate > intLu, err
+	return s.CurrentRevision() > cursor, nil
 }
 
 func (s *ConfigService) GetChanges(actor string, chngKey string, count string) []model.Changes {
@@ -809,18 +815,5 @@ func (s *ConfigService) GetChanges(actor string, chngKey string, count string) [
 // first read initializes the process cursor so an initial snapshot can carry an
 // authoritative acknowledgement value instead of relying on a client clock.
 func (s *ConfigService) CurrentRevision() int64 {
-	revision := s.getLastUpdate()
-	if revision > 0 {
-		return revision
-	}
-	s.setLastUpdate(time.Now().Unix())
-	return s.getLastUpdate()
-}
-
-func (s *ConfigService) setLastUpdate(value int64) {
-	s.runtime().updates().Set(value)
-}
-
-func (s *ConfigService) getLastUpdate() int64 {
-	return s.runtime().updates().Get()
+	return s.runtime().updates().snapshotRevision()
 }

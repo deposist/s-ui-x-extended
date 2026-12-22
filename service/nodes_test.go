@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/deposist/s-ui-x-extended/database"
@@ -323,4 +324,82 @@ func TestNodeServiceRejectsBadUUID(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	_ = common.NewError
+}
+
+func TestNodeClientGroupsCoverAllPages(t *testing.T) {
+	db := initNodeTestDB(t)
+	nodes := &NodeService{}
+	node, err := nodes.Create(model.Node{Name: "test", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := nodeTestClient(t, db, "first")
+	last := nodeTestClient(t, db, "last")
+	if err := db.Model(&last).Update("group", "other").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := nodes.Assign(node.UUID, []uint{first.Id}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := nodes.Clients(node.UUID, 1, 0, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(page.Groups, []string{"", "other"}) || len(page.Items) != 1 || !page.Items[0].Assigned || page.Items[0].Id != first.Id {
+		t.Fatalf("unexpected first page: %+v", page)
+	}
+	page, err = nodes.Clients(node.UUID, 1, 1, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Groups != nil || len(page.Items) != 1 || page.Items[0].Group != "other" || page.Items[0].Assigned {
+		t.Fatalf("unexpected second page: %+v", page)
+	}
+}
+
+func TestNodeBulkAssignmentIsAtomicAndDeduplicated(t *testing.T) {
+	db := initNodeTestDB(t)
+	nodes := &NodeService{}
+	node, err := nodes.Create(model.Node{Name: "bulk", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clients := make([]model.Client, 225)
+	for i := range clients {
+		clients[i] = model.Client{Name: fmt.Sprintf("client-%03d", i), Enable: true, Inbounds: json.RawMessage("[]")}
+	}
+	if err := db.CreateInBatches(&clients, 25).Error; err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]uint, len(clients))
+	for i := range clients {
+		ids[i] = clients[i].Id
+	}
+	if changed, err := nodes.Assign(node.UUID, append(ids, ids[len(ids)-1]+1)); err == nil || changed != 0 {
+		t.Fatalf("missing client: changed=%d err=%v", changed, err)
+	}
+	if changed, err := nodes.Assign(node.UUID, append(ids, ids[0], 0)); err != nil || changed != len(ids) {
+		t.Fatalf("assign: changed=%d err=%v", changed, err)
+	}
+	if changed, err := nodes.Assign(node.UUID, ids); err != nil || changed != 0 {
+		t.Fatalf("repeat: changed=%d err=%v", changed, err)
+	}
+	if changed, err := nodes.Unassign(node.UUID, append(ids, ids[1])); err != nil || changed != len(ids) {
+		t.Fatalf("unassign: changed=%d err=%v", changed, err)
+	}
+}
+
+func TestPanelWithoutManagerSkipsFleetSnapshot(t *testing.T) {
+	db := initNodeTestDB(t)
+	nodes := &NodeService{Runtime: NewRuntime(nil)}
+	setup, err := nodes.PanelSetup()
+	if err != nil || setup.FleetReady {
+		t.Fatalf("expected unavailable fleet manager: %v, ready=%t", err, setup.FleetReady)
+	}
+	if err := db.Migrator().DropTable(&model.FleetNodeOwnership{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := nodes.ProjectFleet(); err != nil {
+		t.Fatalf("unexpected fleet query on standalone panel: %v", err)
+	}
 }

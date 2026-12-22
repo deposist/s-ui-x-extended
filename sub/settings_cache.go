@@ -7,11 +7,8 @@ import (
 	"github.com/deposist/s-ui-x-extended/service"
 )
 
-// subDisplaySettingsTTL bounds how long the per-process snapshot of the
-// display/format subscription settings is reused before being re-read. It
-// matches the existing sub rate-limit setting TTL; these are presentation
-// settings, so a minute of staleness after an admin change is acceptable and it
-// removes ~8 SELECTs from every subscription request.
+// Normal settings saves invalidate the snapshot on commit. The TTL also
+// bounds staleness for changes made outside the panel.
 const subDisplaySettingsTTL = time.Minute
 
 // subDisplaySettings is the snapshot of the read-mostly display/format settings

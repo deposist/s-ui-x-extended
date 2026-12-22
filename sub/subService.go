@@ -22,9 +22,12 @@ type SubService struct {
 }
 
 func (s *SubService) GetSubs(subId string) (*string, []string, error) {
+	if err := formatLink.checkEnabled(&s.SettingService); err != nil {
+		return nil, nil, err
+	}
 	revision := subscriptionCacheRevision()
 	now := time.Now()
-	cacheKey := "base:" + subId
+	cacheKey := subscriptionCacheKey{formatLink, subId}
 	if body, headers, ok := subscriptionCacheGet(cacheKey, now); ok {
 		return &body, headers, nil
 	}
@@ -47,7 +50,7 @@ func (s *SubService) GetSubs(subId string) (*string, []string, error) {
 	if client.LocalDepleted {
 		linkType = "external"
 	}
-	linksArray := s.LinkService.GetLinks(&client.Links, linkType, clientInfo)
+	linksArray := s.LinkService.collectLinks(&client.Links, linkType, clientInfo)
 	// Every node the client is assigned to publishes its own links, so the
 	// subscription covers the main server and the fleet in one document. These
 	// are derived from the node's announced inventory, never cached on the
@@ -64,7 +67,9 @@ func (s *SubService) GetSubs(subId string) (*string, []string, error) {
 		result = base64.StdEncoding.EncodeToString([]byte(result))
 	}
 
-	subscriptionCacheSet(cacheKey, result, headers, now, revision, linkDeadline)
+	if client.SubSecret == subId {
+		subscriptionCacheSet(cacheKey, result, headers, now, revision, linkDeadline)
+	}
 	return &result, headers, nil
 }
 
@@ -108,41 +113,42 @@ func buildClientHeaders(client *model.Client, cfg subDisplaySettings) []string {
 }
 
 func (s *SubService) getClientInfo(c *model.Client) string {
-	now := time.Now().Unix()
-
 	var result []string
-	if vol := c.Volume - (c.Up + c.Down); vol > 0 {
-		result = append(result, fmt.Sprintf("%s left", s.formatTraffic(vol)))
+	if c.Volume > 0 {
+		// Subtract one counter at a time so a large total cannot wrap around.
+		remaining := max(c.Volume-max(c.Up, 0), 0)
+		remaining = max(remaining-max(c.Down, 0), 0)
+		result = append(result, s.formatTraffic(remaining)+" left")
 	}
 	if c.Expiry > 0 {
-		days := (c.Expiry - now) / 86400
-		label := "days"
-		if days == 1 {
-			label = "day"
+		seconds := c.Expiry - time.Now().Unix()
+		const day = 24 * 60 * 60
+		switch {
+		case seconds <= 0:
+			result = append(result, "expired")
+		case seconds < day:
+			result = append(result, "less than 1 day left")
+		case seconds < 2*day:
+			result = append(result, "1 day left")
+		default:
+			result = append(result, fmt.Sprintf("%d days left", seconds/day))
 		}
-		result = append(result, fmt.Sprintf("%d %s left", days, label))
 	}
-	if len(result) > 0 {
-		return " (" + strings.Join(result, ", ") + ")"
-	} else {
+	if len(result) == 0 {
 		return " (unlimited)"
 	}
+	return " (" + strings.Join(result, ", ") + ")"
 }
 
 func (s *SubService) formatTraffic(trafficBytes int64) string {
-	if trafficBytes < 1024 {
-		return fmt.Sprintf("%.2fB", float64(trafficBytes)/float64(1))
-	} else if trafficBytes < (1024 * 1024) {
-		return fmt.Sprintf("%.2fKB", float64(trafficBytes)/float64(1024))
-	} else if trafficBytes < (1024 * 1024 * 1024) {
-		return fmt.Sprintf("%.2fMB", float64(trafficBytes)/float64(1024*1024))
-	} else if trafficBytes < (1024 * 1024 * 1024 * 1024) {
-		return fmt.Sprintf("%.2fGB", float64(trafficBytes)/float64(1024*1024*1024))
-	} else if trafficBytes < (1024 * 1024 * 1024 * 1024 * 1024) {
-		return fmt.Sprintf("%.2fTB", float64(trafficBytes)/float64(1024*1024*1024*1024))
-	} else {
-		return fmt.Sprintf("%.2fEB", float64(trafficBytes)/float64(1024*1024*1024*1024*1024))
+	units := [...]string{"B", "KB", "MB", "GB", "TB", "PB", "EB"}
+	size := float64(trafficBytes)
+	unit := 0
+	for size >= 1024 && unit < len(units)-1 {
+		size /= 1024
+		unit++
 	}
+	return fmt.Sprintf("%.2f%s", size, units[unit])
 }
 
 func (s *SubService) ensureClientSubSecret(db *gorm.DB, client *model.Client) error {

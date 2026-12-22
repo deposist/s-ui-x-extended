@@ -5,12 +5,12 @@
       :title="$t('pages.nodes')"
     />
 
-    <node-panel-setup @role-change="panelRole = $event" />
+    <node-panel-setup ref="setupPanel" @role-change="panelRole = $event" @fleet-ready="fleetReady = $event" />
 
     <template v-if="panelRole !== 'slave'">
     <page-toolbar>
       <template #actions>
-        <v-btn color="primary" prepend-icon="lucide:plus" variant="flat" @click="startCreate">
+        <v-btn color="primary" prepend-icon="lucide:plus" variant="tonal" @click="startCreate">
           {{ $t('nodes.addNode') }}
         </v-btn>
         <v-btn
@@ -27,7 +27,7 @@
     </page-toolbar>
 
     <v-alert
-      v-if="!fleetReady"
+      v-if="!fleetReady && nodes.some(node => !node.paired)"
       class="mb-4"
       density="comfortable"
       type="info"
@@ -57,18 +57,21 @@
         <div v-if="item.blockedAssignments || item.peerBlocked" class="nodes-page__muted">{{ $t('nodes.setup.blockedAssignments', { count: item.blockedAssignments ?? item.peerBlocked }) }}</div>
       </template>
       <template #col.linkHost="{ item }">
+        <span class="nodes-page__field-label">{{ $t('nodes.linkHost') }}</span>
         <span v-if="item.linkHost" class="nexus-mono">{{ item.linkHost }}</span>
         <span v-else class="nodes-page__muted">—</span>
       </template>
       <template #col.inventory="{ item }">
+        <span class="nodes-page__field-label">{{ $t('nodes.inbounds') }}</span>
         <span v-if="item.paired && item.inbounds?.length">{{ item.inbounds.join(', ') }}</span>
         <span v-else-if="item.inbounds?.length">{{ item.inbounds.length }}</span>
         <span v-else class="nodes-page__muted">—</span>
       </template>
       <template #col.clientCount="{ item }">
-        <span v-if="item.paired" class="nodes-page__muted">—</span>
+        <span class="nodes-page__field-label">{{ $t('nodes.clients') }}</span>
         <v-btn
-          v-else
+          :aria-label="$t('nodes.clientsOf', { name: item.name })"
+          :disabled="item.peerDisconnect"
           density="compact"
           variant="text"
           @click="openClients(item)"
@@ -86,8 +89,8 @@
           :title="$t('nodes.empty')"
         >
           <template #action>
-            <v-btn color="primary" prepend-icon="lucide:plus" variant="flat" @click="startCreate">
-              {{ $t('nodes.addNode') }}
+            <v-btn color="primary" prepend-icon="lucide:link" variant="flat" @click="setupPanel?.open()">
+              {{ $t('nodes.setup.open') }}
             </v-btn>
           </template>
         </empty-state>
@@ -113,7 +116,7 @@
             persistent-hint
             variant="outlined"
           />
-          <v-row>
+          <v-row v-if="form.uuid">
             <v-col cols="12" sm="6">
               <v-select
                 v-model="form.limiterRoles.speedShared"
@@ -160,8 +163,8 @@
         <v-divider />
         <v-card-actions>
           <v-spacer />
-          <v-btn variant="text" @click="form.visible = false">{{ $t('actions.cancel') }}</v-btn>
-          <v-btn color="primary" :loading="form.saving" variant="flat" @click="saveNode">
+          <v-btn variant="text" :disabled="form.saving" @click="form.visible = false">{{ $t('actions.cancel') }}</v-btn>
+          <v-btn color="primary" :loading="form.saving" :disabled="!form.name.trim()" variant="flat" @click="saveNode">
             {{ $t('actions.save') }}
           </v-btn>
         </v-card-actions>
@@ -361,7 +364,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Column } from '@/components/nexus/data/dataTableColumns'
@@ -375,7 +378,6 @@ import PageHeader from '@/components/nexus/primitives/PageHeader.vue'
 import PageToolbar from '@/components/nexus/primitives/PageToolbar.vue'
 import { useConfirm } from '@/components/nexus/primitives/useConfirm'
 import HttpUtils from '@/plugins/httputil'
-import Data from '@/store/modules/data'
 import NodePanelSetup from './NodePanelSetup.vue'
 
 interface LimiterRoles {
@@ -442,6 +444,7 @@ const nodes = ref<NodeRow[]>([])
 const panelRole = ref('')
 const loading = ref(false)
 const fleetReady = ref(true)
+const setupPanel = ref<InstanceType<typeof NodePanelSetup>>()
 const onlineCount = computed(() => nodes.value.filter(node => node.online).length)
 
 const columns: Column<NodeRow>[] = [
@@ -478,6 +481,7 @@ const clientsPanel = reactive({
   node: null as NodeRow | null,
   inboundId: undefined as number | undefined,
   group: null as string | null,
+  groups: [] as string[],
   saving: false,
   selecting: false,
   items: [] as NodeClientRow[],
@@ -503,7 +507,7 @@ const assignmentPreview = ref<AssignmentPreview | null>(null)
 const assignmentResult = ref('')
 const currentPeerNode = computed(() => {
   const node = clientsPanel.node
-  return node?.paired ? nodes.value.find(item => item.uuid === node.uuid) ?? node : null
+  return node?.paired ? node : null
 })
 const formatTimestamp = (timestamp: number) => new Date(timestamp * 1000).toLocaleString()
 const startingProbe = ref(false)
@@ -527,7 +531,7 @@ async function startProbe() {
 }
 
 const clientGroups = computed(() =>
-  [...new Set<string>(Data().clients.map((client: { group?: string }) => client.group ?? ''))]
+  [...clientsPanel.groups]
     .sort((a, b) => a.localeCompare(b))
     .map(group => ({ title: group || t('nodes.ungrouped'), value: group })),
 )
@@ -540,6 +544,7 @@ const canSelectClients = computed(() => Boolean(
 const selection = reactive({
   ids: new Map<number, boolean>(),
 })
+watch(selection.ids, () => { assignmentPreview.value = null })
 
 // The two bulk buttons act on what the ticked rows currently are, so ticking a
 // client already on the server means "remove" and ticking one off it means
@@ -558,12 +563,29 @@ onBeforeUnmount(() => {
 
 async function loadNodes(background = false) {
   const revision = ++nodesRevision
+  const openPeer = clientsPanel.visible ? currentPeerNode.value?.uuid : undefined
   if (background) refreshingNodes = true
   if (!background) loading.value = true
   try {
     const msg = await HttpUtils.get('api/nodes')
     if (!msg.success || revision !== nodesRevision) return
     nodes.value = (msg.obj ?? []) as NodeRow[]
+    if (!openPeer || !clientsPanel.visible || currentPeerNode.value?.uuid !== openPeer) return
+    const updated = nodes.value.find(node => node.uuid === openPeer && node.paired)
+    if (!updated || updated.peerDisconnect) {
+      clientsRevision++
+      clientsPanel.visible = false
+      clientsPanel.node = null
+      selection.ids.clear()
+      assignmentPreview.value = null
+      return
+    }
+    clientsPanel.node = updated
+    const inbounds = updated.peerInbounds ?? []
+    if (!inbounds.some(inbound => inbound.id === clientsPanel.inboundId)) {
+      const nextID = inbounds.length === 1 ? inbounds[0]?.id : undefined
+      if (nextID !== clientsPanel.inboundId) await selectPeerInbound(nextID)
+    }
   } finally {
     if (background) refreshingNodes = false
     if (revision === nodesRevision) loading.value = false
@@ -575,7 +597,7 @@ function startCreate() {
   form.name = ''
   form.linkHost = ''
   form.enabled = true
-  form.limiters = nodes.value.flatMap(node => node.limiters ?? [])
+  form.limiters = []
   Object.assign(form.limiterRoles, { speedShared: '', speedDown: '', speedUp: '', connections: '' })
   form.visible = true
 }
@@ -592,21 +614,19 @@ function startEdit(node: NodeRow) {
 }
 
 async function saveNode() {
-  if (!form.name.trim()) return
+  if (form.saving || !form.name.trim()) return
   form.saving = true
-  const payload = {
-    name: form.name,
-    linkHost: form.linkHost,
-    enabled: String(form.enabled),
-    ...form.limiterRoles,
-  }
-  const msg = form.uuid
-    ? await HttpUtils.patch(`api/nodes/${form.uuid}`, payload)
-    : await HttpUtils.post('api/nodes', payload)
-  form.saving = false
-  if (msg.success) {
-    form.visible = false
-    await loadNodes()
+  try {
+    const payload = { name: form.name, linkHost: form.linkHost, enabled: String(form.enabled) }
+    const msg = form.uuid
+      ? await HttpUtils.patch(`api/nodes/${form.uuid}`, { ...payload, ...form.limiterRoles })
+      : await HttpUtils.post('api/nodes', payload)
+    if (msg.success) {
+      form.visible = false
+      await loadNodes()
+    }
+  } finally {
+    form.saving = false
   }
 }
 
@@ -622,12 +642,12 @@ async function deleteNode(node: NodeRow, force = false) {
 }
 
 async function openClients(node: NodeRow) {
-  assignmentPreview.value = null
-  assignmentResult.value = ''
+  if (node.peerDisconnect) return
   clientsPanel.node = node
   clientsPanel.visible = true
   clientsPanel.query = ''
   clientsPanel.group = null
+  clientsPanel.groups = []
   await selectPeerInbound(node.peerInbounds?.length === 1 ? node.peerInbounds[0]?.id : undefined)
 }
 
@@ -655,7 +675,11 @@ async function loadClients(page: number) {
     inboundId: clientsPanel.inboundId,
   })
   if (!msg.success || revision !== clientsRevision || nodeUUID !== clientsPanel.node?.uuid) return
-  const body = msg.obj as { items: NodeClientRow[], total: number }
+  const body = msg.obj as { items: NodeClientRow[], total: number, groups?: string[] }
+  if (body?.groups || (page === 1 && !clientsPanel.query && !body?.total)) {
+    clientsPanel.groups = body?.groups ?? []
+    if (clientsPanel.group !== null && !clientsPanel.groups.includes(clientsPanel.group)) clientsPanel.group = null
+  }
   clientsPanel.items = body?.items ?? []
   clientsPanel.total = body?.total ?? 0
   for (const client of clientsPanel.items) {
@@ -726,6 +750,7 @@ async function applyBatch(ids: number[], assigned: boolean) {
   const { inboundId } = clientsPanel
   if (clientsPanel.node.paired && inboundId) {
     const uuid = clientsPanel.node.uuid
+    const revision = clientsRevision
     clientsPanel.saving = true
     assignmentPreview.value = null
     assignmentResult.value = ''
@@ -734,7 +759,7 @@ async function applyBatch(ids: number[], assigned: boolean) {
       const response = await HttpUtils.post(`${url}/preview`, { inboundId, clientIds: batch, action: assigned ? 'add' : 'remove' }, {
         headers: { 'Content-Type': 'application/json' },
       })
-      if (response.success && clientsPanel.node?.uuid === uuid && clientsPanel.inboundId === inboundId) {
+      if (response.success && revision === clientsRevision && clientsPanel.visible && clientsPanel.node?.uuid === uuid && clientsPanel.inboundId === inboundId) {
         assignmentPreview.value = { ...response.obj, uuid, inboundId, ids: batch, assigned, remaining: ids.length - batch.length }
       }
     } finally {
@@ -788,9 +813,8 @@ async function confirmAssignmentPreview() {
 }
 
 function nodeActions(node: NodeRow): RowAction[] {
-  const actions: RowAction[] = [
-    { icon: 'lucide:users', key: 'clients', labelKey: 'nodes.clients', inline: true },
-  ]
+  const actions: RowAction[] = []
+  if (!node.peerDisconnect) actions.push({ icon: 'lucide:users', key: 'clients', labelKey: 'nodes.clients', inline: true })
   if (!node.paired) actions.push({ icon: 'lucide:pencil', key: 'edit', labelKey: 'actions.edit', inline: true })
   if (node.paired) {
     if (!node.peerDisconnect) actions.push({ divider: true, icon: 'lucide:unlink', key: 'delete', labelKey: 'nodes.setup.disconnect', tone: 'error' })
@@ -892,8 +916,86 @@ onMounted(() => {
   min-width: 0;
 }
 
+.nodes-page__field-label,
 .nodes-page__mobile-details {
   display: none;
+}
+
+@media (max-width: 800px) {
+  .nodes-page :deep(.nexus-dense-table__table) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .nodes-page :deep(.nexus-dense-table__table thead),
+  .nodes-page :deep(.nexus-dense-table__table tbody) {
+    display: block;
+  }
+
+  .nodes-page :deep(.nexus-thead tr) {
+    display: flex;
+  }
+
+  .nodes-page :deep(.nexus-thead th:not([aria-sort])) {
+    display: none;
+  }
+
+  .nodes-page :deep(.nexus-thead th[aria-sort]) {
+    flex: 1;
+  }
+
+  .nodes-page :deep(.nexus-data-table__row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .nodes-page :deep(.nexus-data-table__row + .nexus-data-table__row) {
+    border-top: 1px solid var(--nexus-border);
+  }
+
+  .nodes-page :deep(.nexus-data-table__row td[data-column-key]) {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .nodes-page :deep(.nexus-data-table__row td[data-column-key="name"]) {
+    grid-column: 1;
+    color: var(--nexus-text-primary);
+    font-weight: 600;
+  }
+
+  .nodes-page :deep(.nexus-data-table__row td[data-column-key="actions"]) {
+    position: static;
+    grid-area: 1 / 2;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .nodes-page :deep(.nexus-data-table__row td[data-column-key="online"]) {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .nodes-page__field-label {
+    display: inline;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--nexus-text-muted);
+  }
 }
 
 @media (max-width: 600px) {

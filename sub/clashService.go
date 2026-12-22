@@ -99,17 +99,15 @@ func ClashRepresentable(protocol string) bool {
 }
 
 func (s *ClashService) GetClash(subId string) (*string, []string, error) {
+	if err := formatClash.checkEnabled(&s.SettingService); err != nil {
+		return nil, nil, err
+	}
 	revision := subscriptionCacheRevision()
 	now := time.Now()
-	cacheKey := "clash:" + subId
+	cacheKey := subscriptionCacheKey{formatClash, subId}
 	if body, headers, ok := subscriptionCacheGet(cacheKey, now); ok {
 		return &body, headers, nil
 	}
-	enabled, err := s.SettingService.GetSubClashEnable()
-	if err == nil && !enabled {
-		return nil, nil, common.NewError("clash subscription disabled")
-	}
-
 	client, inDatas, err := s.getData(subId)
 	if err != nil {
 		return nil, nil, err
@@ -120,7 +118,7 @@ func (s *ClashService) GetClash(subId string) (*string, []string, error) {
 		return nil, nil, err
 	}
 
-	links := s.LinkService.GetLinks(&client.Links, "external", "")
+	links := s.LinkService.collectLinks(&client.Links, "external", "")
 	// Nodes a client is assigned to contribute their own links, so a Clash or
 	// JSON subscription covers the main server and the fleet just like the
 	// plain one does.
@@ -159,7 +157,9 @@ func (s *ClashService) GetClash(subId string) (*string, []string, error) {
 	}
 
 	headers := safeSubscriptionHeaders(buildClientHeaders(client, cachedSubDisplaySettings(&s.SettingService, now)))
-	subscriptionCacheSet(cacheKey, resultStr, headers, now, revision, linkDeadline)
+	if client.SubSecret == subId {
+		subscriptionCacheSet(cacheKey, resultStr, headers, now, revision, linkDeadline)
+	}
 
 	return &resultStr, headers, nil
 }

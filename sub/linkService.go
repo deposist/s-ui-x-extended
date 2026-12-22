@@ -20,12 +20,18 @@ type LinkService struct {
 
 func (s *LinkService) GetLinks(linkJson *json.RawMessage, types string, clientInfo string) []string {
 	enabled, err := (&service.SettingService{}).GetSubLinkEnable()
-	if err == nil && !enabled {
+	if err != nil || !enabled {
 		return nil
 	}
+	return s.collectLinks(linkJson, types, clientInfo)
+}
+
+// External links are inputs to all three renderers. Each renderer checks its
+// own delivery setting before collecting them.
+func (s *LinkService) collectLinks(linkJson *json.RawMessage, types string, clientInfo string) []string {
 	links := []Link{}
 	var result []string
-	err = json.Unmarshal(*linkJson, &links)
+	err := json.Unmarshal(*linkJson, &links)
 	if err != nil {
 		return nil
 	}

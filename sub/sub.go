@@ -74,24 +74,24 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	// them like the panel web server does. gin-contrib/gzip skips HEAD bodies.
 	engine.Use(gzip.Gzip(gzip.DefaultCompression))
 
-	registeredFormats := map[string]string{}
-	if err := rememberSubscriptionPath(registeredFormats, subPath, "link"); err != nil {
+	registeredFormats := map[string]subscriptionFormat{}
+	if err := rememberSubscriptionPath(registeredFormats, subPath, formatLink); err != nil {
 		return nil, err
 	}
-	if err := rememberSubscriptionPath(registeredFormats, joinSubscriptionPath(subPath, "json"), "json"); err != nil {
+	if err := rememberSubscriptionPath(registeredFormats, joinSubscriptionPath(subPath, "json"), formatJSON); err != nil {
 		return nil, err
 	}
-	if err := rememberSubscriptionPath(registeredFormats, joinSubscriptionPath(subPath, "clash"), "clash"); err != nil {
+	if err := rememberSubscriptionPath(registeredFormats, joinSubscriptionPath(subPath, "clash"), formatClash); err != nil {
 		return nil, err
 	}
 
 	g := engine.Group(subPath)
 	NewSubHandler(g)
 	if subPath != "/" {
-		if err := registerSubscriptionFormatRoute(engine, registeredFormats, "/json/", "json"); err != nil {
+		if err := registerSubscriptionFormatRoute(engine, registeredFormats, "/json/", formatJSON); err != nil {
 			return nil, err
 		}
-		if err := registerSubscriptionFormatRoute(engine, registeredFormats, "/clash/", "clash"); err != nil {
+		if err := registerSubscriptionFormatRoute(engine, registeredFormats, "/clash/", formatClash); err != nil {
 			return nil, err
 		}
 	}
@@ -102,7 +102,7 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	return engine, nil
 }
 
-func (s *Server) registerCustomFormatRoutes(engine *gin.Engine, registered map[string]string) error {
+func (s *Server) registerCustomFormatRoutes(engine *gin.Engine, registered map[string]subscriptionFormat) error {
 	jsonPath, err := s.SettingService.GetSubJsonPath()
 	if err != nil {
 		return err
@@ -111,13 +111,13 @@ func (s *Server) registerCustomFormatRoutes(engine *gin.Engine, registered map[s
 	if err != nil {
 		return err
 	}
-	if err := registerSubscriptionFormatRoute(engine, registered, jsonPath, "json"); err != nil {
+	if err := registerSubscriptionFormatRoute(engine, registered, jsonPath, formatJSON); err != nil {
 		return err
 	}
-	return registerSubscriptionFormatRoute(engine, registered, clashPath, "clash")
+	return registerSubscriptionFormatRoute(engine, registered, clashPath, formatClash)
 }
 
-func registerSubscriptionFormatRoute(engine *gin.Engine, registered map[string]string, path string, format string) error {
+func registerSubscriptionFormatRoute(engine *gin.Engine, registered map[string]subscriptionFormat, path string, format subscriptionFormat) error {
 	path = normalizeSubscriptionRoutePath(path)
 	if path == "/" {
 		return common.NewError("subscription format path cannot be root")
@@ -133,20 +133,14 @@ func registerSubscriptionFormatRoute(engine *gin.Engine, registered map[string]s
 	handler := &SubHandler{}
 	group := engine.Group(path)
 	group.Use(rateLimitMiddleware())
-	switch format {
-	case "json":
-		group.GET("/:subid", handler.json)
-		group.HEAD("/:subid", handler.subHeaders)
-	case "clash":
-		group.GET("/:subid", handler.clash)
-		group.HEAD("/:subid", handler.subHeaders)
-	default:
+	if format != formatJSON && format != formatClash {
 		return common.NewError("unknown subscription format: ", format)
 	}
+	handler.register(group, "/:subid", format)
 	return nil
 }
 
-func rememberSubscriptionPath(registered map[string]string, path string, format string) error {
+func rememberSubscriptionPath(registered map[string]subscriptionFormat, path string, format subscriptionFormat) error {
 	path = normalizeSubscriptionRoutePath(path)
 	if existing, ok := registered[path]; ok && existing != format {
 		return common.NewError("subscription path conflict: ", path)

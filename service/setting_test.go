@@ -326,6 +326,15 @@ func TestGetFinalSubURIFormatsIPv6Hosts(t *testing.T) {
 			want: "http://[2001:db8::1]:8080/sub/",
 		},
 		{
+			name: "bracketed panel host with explicit port",
+			host: "[2001:db8::1]",
+			settings: map[string]string{
+				"subPort": "2096",
+				"subPath": "/sub/",
+			},
+			want: "http://[2001:db8::1]:2096/sub/",
+		},
+		{
 			name: "default https port omitted",
 			host: "::1",
 			settings: map[string]string{

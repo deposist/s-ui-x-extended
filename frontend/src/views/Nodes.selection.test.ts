@@ -4,7 +4,6 @@ import HttpUtils from '@/plugins/httputil'
 import Nodes from './Nodes.vue'
 
 vi.mock('@/plugins/httputil', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
-vi.mock('@/store/modules/data', () => ({ default: () => ({ clients: [] }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/components/nexus/primitives/useConfirm', () => ({ useConfirm: () => ({ confirm: vi.fn() }) }))
 vi.mock('@/components/nexus/data/NexusDataTable.vue', () => ({ default: {} }))
@@ -167,6 +166,86 @@ describe('node client selection', () => {
       expect((post.mock.calls[1]?.[1] as URLSearchParams).get('previewFingerprint')).toBe('calculated')
       expect(state.assignmentResult).toBe('nodes.preview.stale')
       expect(state.selectionAddable).toEqual([3])
+    } finally { app.unmount() }
+  })
+
+  it('uses all groups from the first page and preserves them while paging', async () => {
+    vi.mocked(HttpUtils.get)
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [] })
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { items: [{ id: 1 }], total: 2, groups: ['Team', ''] } })
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { items: [{ id: 2, group: 'Team' }], total: 2 } })
+    const { app, state } = mountNodes()
+    try {
+      await state.openClients({ uuid: 'a', name: 'A' })
+      const groups = [{ title: 'nodes.ungrouped', value: '' }, { title: 'Team', value: 'Team' }]
+      expect(state.clientGroups).toEqual(groups)
+      await state.loadClients(2)
+      expect(state.clientGroups).toEqual(groups)
+    } finally { app.unmount() }
+  })
+
+  it('updates an open Slave dialog as inbounds arrive, change or disconnect', async () => {
+    const peer = { uuid: 'peer', name: 'Slave', paired: true }
+    const page = { success: true, msg: '', obj: { items: [{ id: 3, assigned: false }], total: 1 } }
+    vi.mocked(HttpUtils.get)
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [peer] })
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [{ ...peer, peerInbounds: [{ id: 12 }] }] })
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [{ ...peer, peerInbounds: [{ id: 13 }, { id: 14 }] }] })
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [{ ...peer, peerDisconnect: true }] })
+    const { app, state } = mountNodes()
+    try {
+      await state.openClients(peer)
+      expect(state.canSelectClients).toBe(false)
+      await state.loadNodes(true)
+      expect(state.clientsPanel.inboundId).toBe(12)
+      expect(state.clientsPanel.items).toHaveLength(1)
+      state.toggleClient(3)
+      await state.loadNodes(true)
+      expect(state.clientsPanel.node.peerInbounds).toHaveLength(2)
+      expect(state.clientsPanel.inboundId).toBeUndefined()
+      expect(state.clientsPanel.items).toEqual([])
+      expect(state.selectionAddable).toEqual([])
+      await state.loadNodes(true)
+      expect(state.clientsPanel.visible).toBe(false)
+    } finally { app.unmount() }
+  })
+
+  it('discards a reviewed assignment if its selection changes', async () => {
+    vi.mocked(HttpUtils.get)
+      .mockResolvedValueOnce({ success: true, msg: '', obj: [] })
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { items: [{ id: 3, assigned: false }], total: 1 } })
+    const post = vi.mocked(HttpUtils.post).mockClear()
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { changes: 1, skipped: 0, items: [], fingerprint: 'reviewed' } })
+    const { app, state } = mountNodes()
+    try {
+      await state.openClients({ uuid: 'peer', paired: true, peerInbounds: [{ id: 12 }] })
+      state.toggleClient(3)
+      await state.assignSelected(true)
+      expect(state.assignmentPreview.fingerprint).toBe('reviewed')
+      state.toggleClient(3)
+      await nextTick()
+      expect(state.assignmentPreview).toBeNull()
+      await state.confirmAssignmentPreview()
+      expect(post).toHaveBeenCalledTimes(1)
+    } finally { app.unmount() }
+  })
+
+  it('only offers limiters belonging to the server being edited', async () => {
+    const node = { uuid: 'node', name: 'node', limiters: [{ tag: 'limit', type: 'bandwidth-limiter' }] }
+    vi.mocked(HttpUtils.get).mockResolvedValueOnce({ success: true, msg: '', obj: [node] })
+    const post = vi.mocked(HttpUtils.post).mockClear().mockRejectedValueOnce(new Error('offline'))
+    const { app, state } = mountNodes()
+    try {
+      await nextTick()
+      state.startEdit(node)
+      expect(state.form.limiters).toEqual(node.limiters)
+      state.startCreate()
+      expect(state.form.limiters).toEqual([])
+      state.form.name = 'new'
+      await expect(state.saveNode()).rejects.toThrow('offline')
+      expect(state.form.saving).toBe(false)
+      expect(post).toHaveBeenCalledWith('api/nodes', { name: 'new', linkHost: '', enabled: 'true' })
     } finally { app.unmount() }
   })
 })

@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/gofrs/uuid/v5"
 	CM "github.com/sagernet/sing-box/service/manager/constant"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // NodeService owns the controller's record of the servers it manages.
@@ -88,8 +90,9 @@ type ClientView struct {
 // under the current filter, not just this page, so the pager can show pages
 // the client has not fetched yet.
 type ClientPage struct {
-	Items []ClientView `json:"items"`
-	Total int64        `json:"total"`
+	Items  []ClientView `json:"items"`
+	Total  int64        `json:"total"`
+	Groups []string     `json:"groups,omitempty"`
 }
 
 const (
@@ -298,7 +301,17 @@ func (s *NodeService) Create(node model.Node) (*NodeView, error) {
 	} else if _, err := uuid.FromString(node.UUID); err != nil {
 		return nil, common.NewError("node uuid is not a uuid")
 	}
-	if err := db.Create(&node).Error; err != nil {
+	enabled := node.Enabled
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&node).Error; err != nil {
+			return err
+		}
+		// GORM substitutes the column default (true) for a zero-value bool on insert.
+		if !enabled {
+			return tx.Model(&node).UpdateColumn("enabled", false).Error
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	s.projectFleetOrWarn("node creation")
@@ -354,6 +367,7 @@ func (s *NodeService) update(uuid string, name string, linkHost string, enabled 
 	if result.RowsAffected == 0 {
 		return nil, common.NewError("node not found")
 	}
+	invalidateNodeSubscriptions()
 	s.projectFleetOrWarn("node update")
 	return s.Get(uuid)
 }
@@ -382,8 +396,13 @@ func validateNodeLimiterRoles(inventory NodeInventory, roles model.NodeLimiterTa
 	return nil
 }
 
-// Delete removes a node and every assignment to it, so no client keeps a link
-// to a server that no longer exists.
+func invalidateNodeSubscriptions() {
+	if invalidateSubscriptionCacheAfterSave != nil {
+		invalidateSubscriptionCacheAfterSave()
+	}
+}
+
+// RequestPeerDisconnect waits for a paired node to acknowledge access removal.
 func (s *NodeService) RequestPeerDisconnect(uuid string) error {
 	db := s.db()
 	if db == nil {
@@ -397,9 +416,7 @@ func (s *NodeService) RequestPeerDisconnect(uuid string) error {
 	if updated.RowsAffected == 0 {
 		return s.Delete(uuid)
 	}
-	if invalidateSubscriptionCacheAfterSave != nil {
-		invalidateSubscriptionCacheAfterSave()
-	}
+	invalidateNodeSubscriptions()
 	return nil
 }
 
@@ -422,10 +439,8 @@ func (s *NodeService) Delete(uuid string) error {
 	}); err != nil {
 		return err
 	}
+	invalidateNodeSubscriptions()
 	s.projectFleetOrWarn("node deletion")
-	if invalidateSubscriptionCacheAfterSave != nil {
-		invalidateSubscriptionCacheAfterSave()
-	}
 	return nil
 }
 
@@ -479,60 +494,45 @@ func nodeClients(db, assignments *gorm.DB, limit, offset int, query string, only
 	if page.Total == 0 {
 		return page, nil
 	}
-	type clientRow struct {
-		Id     uint   `gorm:"column:id"`
-		Name   string `gorm:"column:name"`
-		Enable bool   `gorm:"column:enable"`
-		Up     int64  `gorm:"column:up"`
-		Down   int64  `gorm:"column:down"`
-		Volume int64  `gorm:"column:volume"`
-		Expiry int64  `gorm:"column:expiry"`
-		Group  string `gorm:"column:group"`
+	// Supply the group picker without loading credentials for the entire client list.
+	if !onlyAssigned && offset == 0 && query == "" {
+		if err := db.Model(&model.Client{}).Select("DISTINCT COALESCE([group], '')").Order("[group]").Scan(&page.Groups).Error; err != nil {
+			return nil, err
+		}
 	}
-	var rows []clientRow
 	err := build().
 		Select(`clients.id, clients.name, clients.enable, clients.up, clients.down, clients.volume, clients.expiry, clients."group"`).
-		Order("clients.name").
+		Order("clients.name, clients.id").
 		Limit(limit).
 		Offset(offset).
-		Scan(&rows).Error
+		Scan(&page.Items).Error
 	if err != nil {
 		return nil, err
 	}
-	if !onlyAssigned && len(rows) > 0 {
-		// Mark the page's rows that are already on this server with one query,
-		// so the picker can show ticks without asking per row.
-		ids := make([]uint, 0, len(rows))
-		for _, row := range rows {
-			ids = append(ids, row.Id)
-		}
-		var assignedIDs []uint
-		if err := assignments.Session(&gorm.Session{}).Where("client_id IN ?", ids).
-			Pluck("client_id", &assignedIDs).Error; err != nil {
-			return nil, err
-		}
-		onNode := make(map[uint]struct{}, len(assignedIDs))
-		for _, id := range assignedIDs {
-			onNode[id] = struct{}{}
-		}
-		page.Items = make([]ClientView, 0, len(rows))
-		for _, row := range rows {
-			_, assigned := onNode[row.Id]
-			page.Items = append(page.Items, ClientView{
-				Id: row.Id, Name: row.Name, Enable: row.Enable,
-				Up: row.Up, Down: row.Down, Volume: row.Volume,
-				Expiry: row.Expiry, Group: row.Group, Assigned: assigned,
-			})
+	if onlyAssigned {
+		for i := range page.Items {
+			page.Items[i].Assigned = true
 		}
 		return page, nil
 	}
-	page.Items = make([]ClientView, 0, len(rows))
-	for _, row := range rows {
-		page.Items = append(page.Items, ClientView{
-			Id: row.Id, Name: row.Name, Enable: row.Enable,
-			Up: row.Up, Down: row.Down, Volume: row.Volume,
-			Expiry: row.Expiry, Group: row.Group, Assigned: true,
-		})
+	if len(page.Items) == 0 {
+		return page, nil
+	}
+	ids := make([]uint, len(page.Items))
+	for i, item := range page.Items {
+		ids[i] = item.Id
+	}
+	var assignedIDs []uint
+	if err := assignments.Session(&gorm.Session{}).Where("client_id IN ?", ids).
+		Pluck("client_id", &assignedIDs).Error; err != nil {
+		return nil, err
+	}
+	onNode := make(map[uint]struct{}, len(assignedIDs))
+	for _, id := range assignedIDs {
+		onNode[id] = struct{}{}
+	}
+	for i := range page.Items {
+		_, page.Items[i].Assigned = onNode[page.Items[i].Id]
 	}
 	return page, nil
 }
@@ -568,47 +568,49 @@ func (s *NodeService) assign(uuid string, clientIDs []uint, assigned bool) (int,
 	if len(clientIDs) == 0 {
 		return 0, nil
 	}
-	var node model.Node
-	if err := db.Where("uuid = ?", uuid).Take(&node).Error; err != nil {
-		return 0, err
+	ids := slices.Clone(clientIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	if ids[0] == 0 {
+		ids = ids[1:]
 	}
-	if assigned && node.EnrollmentDigest != "" {
-		return 0, common.NewError("paired nodes cannot use legacy client assignments")
+	if len(ids) == 0 {
+		return 0, nil
 	}
 	changed := 0
 	err := db.Transaction(func(tx *gorm.DB) error {
-		for _, clientID := range clientIDs {
-			if clientID == 0 {
-				continue
-			}
-			if !assigned {
-				result := tx.Where("client_id = ? AND node_uuid = ?", clientID, uuid).Delete(model.ClientNode{})
-				if result.Error != nil {
-					return result.Error
-				}
-				changed += int(result.RowsAffected)
-				continue
-			}
-			var present int64
-			if err := tx.Model(model.ClientNode{}).
-				Where("client_id = ? AND node_uuid = ?", clientID, uuid).
-				Count(&present).Error; err != nil {
-				return err
-			}
-			if present > 0 {
-				continue
-			}
-			if err := tx.Create(&model.ClientNode{ClientId: clientID, NodeUUID: uuid}).Error; err != nil {
-				return err
-			}
-			changed++
+		var node model.Node
+		if err := tx.Select("enrollment_digest").Where("uuid = ?", uuid).Take(&node).Error; err != nil {
+			return err
 		}
-		return nil
+		if !assigned {
+			result := tx.Where("node_uuid = ? AND client_id IN ?", uuid, ids).Delete(model.ClientNode{})
+			changed = int(result.RowsAffected)
+			return result.Error
+		}
+		if node.EnrollmentDigest != "" {
+			return common.NewError("paired nodes cannot use legacy client assignments")
+		}
+		var count int64
+		if err := tx.Model(&model.Client{}).Where("id IN ?", ids).Count(&count).Error; err != nil {
+			return err
+		}
+		if int(count) != len(ids) {
+			return common.NewError("one or more selected clients no longer exist")
+		}
+		rows := make([]model.ClientNode, len(ids))
+		for i, id := range ids {
+			rows[i] = model.ClientNode{ClientId: id, NodeUUID: uuid}
+		}
+		result := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, 100)
+		changed = int(result.RowsAffected)
+		return result.Error
 	})
 	if err != nil {
-		return changed, err
+		return 0, err
 	}
 	if changed > 0 {
+		invalidateNodeSubscriptions()
 		s.projectFleetOrWarn("client node assignment")
 	}
 	return changed, nil
@@ -655,43 +657,42 @@ func (s *NodeService) SetClientNodes(clientID uint, uuids []string) error {
 		seen[nodeUUID] = struct{}{}
 		wanted = append(wanted, nodeUUID)
 	}
-	if len(wanted) > 0 {
-		// Reject unknown nodes instead of storing an assignment row that no
-		// projection would ever read and no node would ever delete.
-		var known int64
-		if err := db.Model(model.Node{}).Where("uuid IN ? AND COALESCE(enrollment_digest, '') = ''", wanted).Count(&known).Error; err != nil {
-			return err
-		}
-		if int(known) != len(wanted) {
-			return common.NewError("one or more nodes no longer exist or do not support legacy assignments")
-		}
-	}
+	changed := false
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		if len(wanted) == 0 {
-			return tx.Where("client_id = ?", clientID).Delete(model.ClientNode{}).Error
-		}
-		if err := tx.Where("client_id = ? AND node_uuid NOT IN ?", clientID, wanted).Delete(model.ClientNode{}).Error; err != nil {
+		var client model.Client
+		if err := tx.Select("id").Take(&client, clientID).Error; err != nil {
 			return err
 		}
-		for _, nodeUUID := range wanted {
-			var present int64
-			if err := tx.Model(model.ClientNode{}).
-				Where("client_id = ? AND node_uuid = ?", clientID, nodeUUID).
-				Count(&present).Error; err != nil {
+		remove := tx.Where("client_id = ?", clientID)
+		if len(wanted) > 0 {
+			var known int64
+			if err := tx.Model(model.Node{}).Where("uuid IN ? AND COALESCE(enrollment_digest, '') = ''", wanted).Count(&known).Error; err != nil {
 				return err
 			}
-			if present > 0 {
-				continue
+			if int(known) != len(wanted) {
+				return common.NewError("one or more nodes no longer exist or do not support legacy assignments")
 			}
-			if err := tx.Create(&model.ClientNode{ClientId: clientID, NodeUUID: nodeUUID}).Error; err != nil {
-				return err
-			}
+			remove = remove.Where("node_uuid NOT IN ?", wanted)
 		}
-		return nil
+		deleted := remove.Delete(model.ClientNode{})
+		changed = deleted.RowsAffected > 0
+		if deleted.Error != nil || len(wanted) == 0 {
+			return deleted.Error
+		}
+		rows := make([]model.ClientNode, len(wanted))
+		for i, nodeUUID := range wanted {
+			rows[i] = model.ClientNode{ClientId: clientID, NodeUUID: nodeUUID}
+		}
+		inserted := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, 100)
+		changed = changed || inserted.RowsAffected > 0
+		return inserted.Error
 	}); err != nil {
 		return err
 	}
-	s.projectFleetOrWarn("client node assignment")
+	if changed {
+		invalidateNodeSubscriptions()
+		s.projectFleetOrWarn("client node assignment")
+	}
 	return nil
 }
 
