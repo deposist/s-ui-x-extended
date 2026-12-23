@@ -83,7 +83,7 @@ func validateCallOptions(data []byte, creator bool) error {
 		tokens[cookie.Name] = strings.TrimSpace(cookie.Value) != ""
 	}
 	if fields.Platform == "blink" && fields.CredentialsPath == "" && !tokens["blink_access_token"] && !tokens["blink_refresh_token"] {
-		return errors.New("Blink requires credentials_path or an access or refresh token in cookies")
+		return errors.New("provide credentials_path or a Blink access or refresh token in cookies")
 	}
 	if fields.Platform == "wbstream" && creator && !tokens["wb_access_token"] {
 		return errors.New("WB Stream requires a wb_access_token cookie to host a call")

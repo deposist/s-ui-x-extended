@@ -137,7 +137,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
-          :disabled="loading || invalidCall || (outbound.type === outTypes.Subscription && !subscriptionValid)"
+          :disabled="loading || invalidTransport || invalidCall || (outbound.type === outTypes.Subscription && !subscriptionValid)"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -148,6 +148,7 @@
 </template>
 
 <script lang="ts">
+import { xhttpError } from '@/components/transports/xhttp'
 import { callError } from '@/utils/callOptions'
 import { OutTypes, createOutbound } from '@/types/outbounds'
 import RandomUtil from '@/plugins/randomUtil'
@@ -265,7 +266,7 @@ export default {
     async saveChanges() {
       // Guard against double-submit (button is also :disabled while loading).
       if (!this.$props.visible || this.loading) return
-      if (this.invalidCall || (this.outbound.type === OutTypes.Subscription && !this.subscriptionValid)) return
+      if (this.invalidTransport || this.invalidCall || (this.outbound.type === OutTypes.Subscription && !this.subscriptionValid)) return
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("outbound",this.$props.id, this.outbound.tag)
       if (isDuplicatedTag) return
@@ -294,6 +295,9 @@ export default {
     }
   },
   computed: {
+    invalidTransport(): boolean {
+      return !!xhttpError((this.outbound as Record<string, any>).transport)
+    },
     invalidCall(): boolean {
       return this.outbound.type === OutTypes.Call && !!callError(this.outbound as Record<string, any>, 'out')
     },

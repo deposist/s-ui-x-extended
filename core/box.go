@@ -310,10 +310,6 @@ func NewBox(options Options) (*Box, error) {
 			return nil, common.NewError("initialize DNS server[", i, "]", err)
 		}
 	}
-	err = dnsRouter.Initialize(dnsOptions.Rules)
-	if err != nil {
-		return nil, common.NewError("initialize dns router", err)
-	}
 	for i, endpointOptions := range options.Endpoints {
 		var tag string
 		if endpointOptions.Tag != "" {
@@ -358,6 +354,11 @@ func NewBox(options Options) (*Box, error) {
 		if err != nil {
 			return nil, common.NewError("initialize inbound[", i, "] ", tag, err)
 		}
+	}
+	// Legacy profiles can name the implicit direct exit. The core's
+	// Compatible group fallback would otherwise suppress its creation.
+	if routeOptions.Final == "direct" && len(options.Outbounds) == 0 && len(options.Endpoints) == 0 {
+		options.Outbounds = append(options.Outbounds, option.Outbound{Tag: "direct", Type: C.TypeDirect})
 	}
 	options.Outbounds = append(options.Outbounds, option.Outbound{
 		Tag:  "Compatible",
@@ -444,7 +445,7 @@ func NewBox(options Options) (*Box, error) {
 			return nil, common.NewError("initialize certificate provider[", i, "]", err)
 		}
 	}
-	outboundManager.Initialize(func() (adapter.Outbound, error) {
+	err = outboundManager.Initialize(func() (adapter.Outbound, error) {
 		return direct.NewOutbound(
 			ctx,
 			router,
@@ -453,7 +454,10 @@ func NewBox(options Options) (*Box, error) {
 			option.DirectOutboundOptions{},
 		)
 	})
-	dnsTransportManager.Initialize(func() (adapter.DNSTransport, error) {
+	if err != nil {
+		return nil, common.NewError("initialize outbounds", err)
+	}
+	err = dnsTransportManager.Initialize(func() (adapter.DNSTransport, error) {
 		return dnsTransportRegistry.CreateDNSTransport(
 			ctx,
 			logFactory.NewLogger("dns/local"),
@@ -462,6 +466,16 @@ func NewBox(options Options) (*Box, error) {
 			&option.LocalDNSServerOptions{},
 		)
 	})
+	if err != nil {
+		return nil, common.NewError("initialize DNS servers", err)
+	}
+	err = dnsRouter.Initialize(dnsOptions.Rules)
+	if err != nil {
+		return nil, common.NewError("initialize dns router", err)
+	}
+	if err = router.ValidateRuleActions(); err != nil {
+		return nil, common.NewError("validate route rules", err)
+	}
 	httpClientManager.Initialize(func() (*httpclient.ManagedTransport, error) {
 		deprecated.Report(ctx, deprecated.OptionImplicitDefaultHTTPClient)
 		var httpClientOptions option.HTTPClientOptions

@@ -107,7 +107,7 @@ export function initialValue(doc: Document, schema: Schema): any {
       const values: Value = {}
       for (const choice of shape.choices) values[choice.key] = choice.selected
       for (const name of shape.required ?? []) {
-        if (!Object.hasOwn(values, name) && shape.properties?.[name]) values[name] = initialValue(doc, shape.properties[name])
+        if (!Object.hasOwn(values, name) && shape.properties?.[name]) values[name] = name === 'x_padding_bytes' ? '100-1000' : initialValue(doc, shape.properties[name])
       }
       return values
     }
@@ -129,7 +129,7 @@ export function changeVariant(doc: Document, schema: Schema, value: Value, key: 
   for (const choice of after.choices) next[choice.key] = choice.selected
   for (const name of after.required ?? []) {
     const item = after.properties?.[name]
-    if (item && !isSet(next, name)) next[name] = initialValue(doc, item)
+    if (item && !isSet(next, name)) next[name] = name === 'x_padding_bytes' ? '100-1000' : initialValue(doc, item)
   }
   return next
 }
@@ -191,6 +191,10 @@ export function schemaFor(doc: Document, scope: Scope, data: Value, excluded: st
     }
   }
   if (scope === 'Outbound' && ['bond', 'failover'].includes(kind)) hidden.add('outbounds')
+  if (scope === 'Outbound' && ['selector', 'urltest'].includes(kind)) {
+    hidden.add('providers')
+    hidden.add('use_all_providers')
+  }
   if (scope === 'Endpoint' && data.awgManaged) hidden.add('peers')
   if (kind === 'call' && entity) {
     for (const key of ['join_link', 'cookies', 'email', 'password', 'mode', 'credentials_path', 'platform', 'read_buffer', 'max_buffered_amount']) hidden.add(key)
@@ -202,7 +206,7 @@ export function schemaFor(doc: Document, scope: Scope, data: Value, excluded: st
 }
 
 export function secretPath(path: string) {
-  return /(?:^|[.])(?:psk|api_key|api_token|account_key|license_key|auth_str|mca_key|pin|zone_token|origin_ca_key|access_key(?:_id|_secret)?|auth_key|private_key|key|host_key|static_key|pre_shared_key|userkey|authorization|proxy-authorization|x-api-key|secret|password|token|security_token|cookies?|join_link|dsn|mesh_psk|submission_key|header_protection_key|mac_key|client_key|.*_password|.*_passphrase|.*_token)(?:[.[]|$)/i.test(path)
+  return /(?:^|[.])(?:seed|psk|api_key|api_token|account_key|license_key|auth_str|mca_key|pin|zone_token|origin_ca_key|access_key(?:_id|_secret)?|auth_key|private_key|key|host_key|static_key|pre_shared_key|userkey|authorization|proxy-authorization|x-api-key|secret|password|token|security_token|cookies?|join_link|dsn|mesh_psk|submission_key|header_protection_key|mac_key|client_key|.*_password|.*_passphrase|.*_token)(?:[.[]|$)/i.test(path)
 }
 
 export function tagChoices(reference: string | undefined, store: Value, config: Value) {

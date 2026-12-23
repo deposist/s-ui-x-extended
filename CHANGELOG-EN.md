@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 This is the English-language changelog. See `CHANGELOG-RU.md` for Russian and
 `CHANGELOG-ZH.md` for Simplified Chinese.
 
+## [1.1.2] - 2026-12-23 - Stable release
+
+This release includes all 13 betas. **Back up every panel before upgrading.** The upgrade archives `ccm`, `ocm` and `admin-panel` records in the original database. Those services stop running.
+
+### Since beta13
+
+- S-UI uses sing-box-extended `v1.14.10-extended-2.7.12`. Search panel settings by name or key and edit nested core options with field explanations and validation. The offline guide switches between English and Russian.
+- Manage inline, local and remote providers from the sidebar. Pick them in outbound groups and check references before renaming or removing a provider. The panel supports Call, per-client Snell keys, manager services, HTTP clients and certificate providers.
+- The panel migrates direct routing actions, rule-set downloads and profiler addresses. It reports a saved change that the core could not apply and identifies missing default routes, DNS servers and rule targets.
+- One subscription URL can return links, JSON or Clash YAML. S-UI checks the path, then `?format=`, then the app’s `Accept` header. Proxy-aware rate limits use the configured trusted proxy list.
+- The XHTTP and mKCP editors explain the transport options. XHTTP checks ranges, separate downloads and conflicting settings before saving. V2Ray QUIC no longer offers unused security, key or header fields. If the default test site is unreachable, client diagnostics still shows the account, expiry and limits.
+
+### Changes since 1.1.1 across beta1–beta13
+
+- **Subscription outbounds (beta2–beta4).** Choose a primary and an optional backup from share links, Base64, sing-box JSON or Clash/Mihomo YAML. Failed refreshes keep the last saved configuration. Health checks return to the recovered primary. If both servers fail, traffic never switches to direct. Optional HWID, OS, model and OS version headers survive restarts and are stripped on cross-origin redirects.
+- **Core and packages (beta1, beta5–beta8).** Routine MTProxy rejections and shutdowns moved to debug. The 1.14.1, 1.14.3 and 1.14.4 updates kept AmneziaWG 3.1, the random-trailers handshake fix and live WireGuard peer changes, updated Clash API and logging, and added TrustTunnel path MTU and MASQUE handshake and L4 proxy controls. Fixed Windows ARM64 ZIPs, Docker instructions, punycode URLs and credential masking. Updated Go, network dependencies and Alpine packages.
+- **Nodes (beta8–beta10).** Pair Master and Slave over HTTPS with a ten-minute, single-use invitation. Preview assignments and publish links after confirmation. Each server enforces its own IP, connection, speed, traffic and expiry limits. Updated Slaves close managed connections after five minutes without renewal. Added delayed start and quota resets for compatible pairs, VLESS TCP checks, per-node usage, missing-link diagnostics and Telegram alerts. Disconnect normally to confirm cleanup. Forced removal hides links immediately.
+- **Configuration and recovery (beta8).** Backups include assignments, limits and charge records. DNS migrations keep HTTPS/H3 paths and nested filters. Interrupted updates resume rollback or cleanup, and a failed certificate renewal keeps the old certificate. Client changes clear old subscription data. Partial TLS overrides keep the base settings. Nested group and provider changes reload the core. Network resets close tracked connections. Late replies no longer overwrite edits. Fixed bulk editing, IPv6 masking, SSH and WebSocket fields, duplicate VPN addresses and validation on import.
+- **Performance and payments (beta11–beta13).** Fixed the AnyTLS close/write race and limited incoming Sudoku WebSocket allocations. Clients load by page while search and sorting cover all records. SQLite handles chart totals and backup history. Paired nodes reuse current subscription data, Slave counts first use once, and AWG avoids redundant writes. Upgrades restore missing CryptoBot invoice references in one database transaction.
+
+[Upgrade, compatibility and rollback](docs/releases/v1.1.2.md) · [Offline handbook](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html)
+
 ## [1.1.2-beta13] - 2026-11-26 - CryptoBot invoice references
 
 - During an upgrade, the panel reads and restores missing invoice references for older CryptoBot orders in the same database transaction.

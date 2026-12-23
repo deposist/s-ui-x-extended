@@ -157,7 +157,7 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 	}
 	if isUpdated {
 		var loadSettings service.PanelLoadSettings
-		var clients, tlsConfigs, inbounds, outbounds, endpoints, services any
+		var clients, tlsConfigs, inbounds, outbounds, endpoints, providers, services any
 		var group errgroup.Group
 		group.Go(func() error {
 			settings, err := a.SettingService.LoadPanelSettingsForData(getHostname(c))
@@ -198,6 +198,11 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 			return err
 		})
 		group.Go(func() error {
+			result, err := a.ProviderService.GetAll()
+			providers = result
+			return err
+		})
+		group.Go(func() error {
 			result, err := a.ServicesService.GetAll()
 			services = result
 			return err
@@ -217,6 +222,7 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 		data["inbounds"] = inbounds
 		data["outbounds"] = outbounds
 		data["endpoints"] = endpoints
+		data["providers"] = providers
 		data["services"] = services
 		data["subURI"] = loadSettings.SubURI
 		if loadSettings.SubJsonURI != "" {

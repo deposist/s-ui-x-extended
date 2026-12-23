@@ -9,13 +9,29 @@
     </v-col>
   </v-row>
 
+  <v-row>
+    <v-col cols="12" sm="6">
+      <v-combobox
+        :label="field('session_id_table').label" :hint="field('session_id_table').hint" persistent-hint
+        :items="sessionAlphabets" clearable :model-value="transport.session_id_table"
+        @update:model-value="setAlphabet" />
+    </v-col>
+    <v-col cols="12" sm="6">
+      <v-text-field
+        :label="field('session_id_length').label" :hint="field('session_id_length').hint" persistent-hint
+        :model-value="rangeText(transport.session_id_length)" @update:model-value="setLength" />
+    </v-col>
+  </v-row>
+  <v-alert v-if="problem" class="my-3" type="error" density="compact" variant="tonal">
+    {{ $t('transport.' + problem) }}
+  </v-alert>
   <XhttpBase :data="transport" />
 
   <v-card border density="compact" color="background" style="margin-top: 8px;">
     <v-card-text>
       <v-row>
         <v-col cols="12" sm="6" md="4" align-self="center">
-          <v-switch color="primary" :label="$t('transport.xhttpDownload')" hide-details v-model="downloadEnabled" />
+          <v-switch color="primary" :label="$t('transport.xhttpDownload')" :hint="field('download').hint" hide-details="auto" v-model="downloadEnabled" />
         </v-col>
       </v-row>
       <template v-if="downloadEnabled && transport.download">
@@ -38,10 +54,32 @@
 </template>
 
 <script lang="ts">
+import { fieldText } from '../coreOptions/helpText'
+import { rangeText, sessionAlphabets, xhttpError } from './xhttp'
 import XhttpBase from './XhttpBase.vue'
 import OutTLS from '../tls/OutTLS.vue'
 export default {
   props: ['transport'],
+  data: () => ({ sessionAlphabets }),
+  methods: {
+    rangeText,
+    field(name: string) {
+      return fieldText(name, 'transport.' + name, this.$i18n.locale)
+    },
+    setAlphabet(value: string | null) {
+      if (value) {
+        this.transport.session_id_table = value
+        if (!this.transport.session_id_length) this.transport.session_id_length = 16
+      } else {
+        delete this.transport.session_id_table
+        delete this.transport.session_id_length
+      }
+    },
+    setLength(value: string) {
+      if (value) this.transport.session_id_length = value
+      else delete this.transport.session_id_length
+    },
+  },
   mounted() {
     this.transport.mode ??= 'auto'
     // x_padding_bytes has no omitempty and the core rejects an empty/zero range,
@@ -49,6 +87,7 @@ export default {
     this.transport.x_padding_bytes ??= '100-1000'
   },
   computed: {
+    problem(): string { return xhttpError(this.transport) },
     downloadEnabled: {
       get(): boolean { return this.$props.transport.download != undefined },
       set(v: boolean) {

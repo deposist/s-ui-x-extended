@@ -89,6 +89,7 @@ export default {
     system: "Hệ thống",
   },
   pages: {
+    providers: "Nhà cung cấp",
     login: "Đăng nhập",
     home: "Bảng điều khiển",
     inbounds: "Đầu vào",

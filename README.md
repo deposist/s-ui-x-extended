@@ -63,8 +63,8 @@ Release history and upgrade notes:
 - English changelog: [`CHANGELOG-EN.md`](CHANGELOG-EN.md)
 - Russian changelog: [`CHANGELOG-RU.md`](CHANGELOG-RU.md)
 - Simplified Chinese changelog: [`CHANGELOG-ZH.md`](CHANGELOG-ZH.md)
-- Latest stable notes: [`docs/releases/v1.1.1.md`](docs/releases/v1.1.1.md)
-- Latest beta notes: [`docs/releases/v1.1.2-beta13.md`](docs/releases/v1.1.2-beta13.md)
+- [What's new in v1.1.2 and how to upgrade](docs/releases/v1.1.2.md) · [Русский](docs/releases/v1.1.2-ru.md)
+- [Download the English and Russian handbook](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html). Save the link as an HTML file and open it in a browser. Search and the RU/EN switch work offline.
 - Upstream parity reference: [`docs/releases/v1.5.10-beta7.md`](docs/releases/v1.5.10-beta7.md)
 
 ## How this fork differs from `alireza0/s-ui`
@@ -246,40 +246,15 @@ The installer handles new installations and upgrades. Existing installations kee
 their settings, users, inbounds, outbounds, clients, TLS configuration, services,
 and tokens. Database migrations run on the first start after an upgrade.
 
-| Channel | Version | Notes |
-| --- | --- | --- |
-| Stable | [`v1.1.1`](docs/releases/v1.1.1.md) | Recommended for production. Includes the full 1.1.1 series: sing-box-extended 1.14 core, AmneziaWG 3.1 random trailers and disable-cookies, OpenVPN endpoints, structured core forms, and installer and failover memory leak fixes. |
-| Beta | [`v1.1.2-beta13`](docs/releases/v1.1.2-beta13.md) | Restores missing invoice references for older CryptoBot orders during upgrades. |
+Back up the database first. If your panels are paired, back up and upgrade both servers. See [what changed since 1.1.1 and how to roll back](docs/releases/v1.1.2.md).
 
-### Upgrade to the current stable release
-
-This command installs or upgrades the server to `v1.1.1`:
+### Install or upgrade to stable v1.1.2 on Linux
 
 ```sh
-curl -fLsS \
-  https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.1/install.sh \
-  | sudo bash -s -- v1.1.1
+curl -fLsS https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/install.sh | sudo bash -s -- v1.1.2
 ```
 
-The version argument matters. If you run a tagged `install.sh` without an
-argument, the installer queries GitHub for the latest stable release. It does
-not infer the release from the script URL.
-
-### Upgrade to the current beta release
-
-```sh
-curl -fLsS \
-  https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2-beta13/install.sh \
-  | sudo bash -s -- v1.1.2-beta13
-```
-
-If you are already running as `root`, the equivalent short form is:
-
-```sh
-bash <(curl -fLsS \
-  https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2-beta13/install.sh) \
-  v1.1.2-beta13
-```
+Pass `v1.1.2` explicitly. Without a version argument the installer selects the latest stable release on GitHub, regardless of the tag in the script URL.
 
 After the upgrade, check the installed version and service state:
 
@@ -290,21 +265,18 @@ systemctl is-active s-ui
 
 The first command should report the selected version. The second should print `active`.
 
-### Local clone
+### Install from a local clone
 
 ```sh
-git clone --branch v1.1.1 --depth 1 \
+git clone --branch v1.1.2 --depth 1 \
   https://github.com/deposist/s-ui-x-extended.git
 cd s-ui-x-extended
-sudo bash install.sh v1.1.1
+sudo bash install.sh v1.1.2
 ```
-For the beta release, use `v1.1.2-beta13` in both the clone command and the installer argument.
-
 
 ### Windows
 
-- Stable: download [`v1.1.1`](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.1), extract the matching ZIP archive, and run `install-windows.bat` as Administrator.
-- Beta: download [`v1.1.2-beta13`](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.2-beta13), extract the matching ZIP archive, and run `install-windows.bat` as Administrator.
+Download [`v1.1.2`](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.2), extract the matching ZIP archive, and run `install-windows.bat` as Administrator.
 
 Upgrade and rollback notes are in the changelogs:
 [EN](CHANGELOG-EN.md), [RU](CHANGELOG-RU.md), and [中文](CHANGELOG-ZH.md).
@@ -314,7 +286,7 @@ Upgrade and rollback notes are in the changelogs:
 <details>
   <summary>Show manual installation steps</summary>
 
-### Linux/macOS
+### Linux
 
 1. Download the latest S-UI-X Extended version for your system and architecture from GitHub: [https://github.com/deposist/s-ui-x-extended/releases/latest](https://github.com/deposist/s-ui-x-extended/releases/latest)
 2. Optional: download `s-ui.sh` from the same release tag as the archive.
@@ -322,7 +294,8 @@ Upgrade and rollback notes are in the changelogs:
 4. Extract the S-UI-X Extended tar.gz archive to your chosen directory and enter the extracted folder.
 5. Copy the `*.service` files to `/etc/systemd/system/`, then run `systemctl daemon-reload`.
 6. Run `systemctl enable s-ui --now` to enable autostart and start the `s-ui` service used by S-UI-X Extended.
-7. Run `systemctl enable sing-box --now` to start the sing-box service.
+
+The panel starts the embedded core automatically.
 
 ### Windows
 
@@ -342,7 +315,7 @@ sudo -i
 
 systemctl disable s-ui  --now
 
-rm -f /etc/systemd/system/sing-box.service
+rm -f /etc/systemd/system/s-ui.service
 systemctl daemon-reload
 
 rm -fr /usr/local/s-ui
@@ -368,40 +341,15 @@ curl -fsSL https://get.docker.com | sh
 
 Step 2: install S-UI-X Extended
 
-Docker Compose option:
+For a new installation on Linux AMD64 or ARM64, save the [Compose file](docker-compose.yml) in its own directory. It selects `v1.1.2`. To upgrade an existing container, keep your current volumes and set the image in your Compose file to `ghcr.io/deposist/s-ui-x-extended:v1.1.2`. Changing the project directory or volume names can start the panel with an empty database.
 
-```shell
-services:
-  s-ui:
-    image: ghcr.io/deposist/s-ui-x-extended:v1.1.2-beta13
-    container_name: s-ui
-    hostname: "s-ui"
-    network_mode: host
-    volumes:
-      - "./db:/app/db"
-      - "./cert:/app/cert"
-    tty: true
-    restart: unless-stopped
-    entrypoint: "./entrypoint.sh"
+```sh
+docker compose pull s-ui
+docker compose up -d s-ui
+docker compose ps s-ui
 ```
 
-`docker compose up -d`
-
-Direct Docker run:
-
-```shell
-mkdir s-ui-x-extended && cd s-ui-x-extended
-
-docker run -itd \
-    --network host \
-    -v $PWD/db/:/app/db/ \
-    -v $PWD/cert/:/root/cert/ \
-    --name s-ui \
-    --restart=unless-stopped \
-    ghcr.io/deposist/s-ui-x-extended:v1.1.2-beta13
-```
-These Docker examples use the beta release. Use `v1.1.1` for the stable release.
-
+If you changed the panel port, base path or protocol, set `SUI_HEALTHCHECK_URL` to the new login URL. See [server settings](docs/en/server.md).
 
 Build the image yourself:
 
@@ -475,7 +423,6 @@ Run the backend from the repository root:
 | SUI_DEBUG | `boolean` | `false` |
 | SUI_BIN_FOLDER | `string` | `"bin"` |
 | SUI_DB_FOLDER | `string` | `"db"` |
-| SINGBOX_API | `string` | - |
 | SUI_TRUSTED_PROXIES | comma-separated CIDRs or IPs | none, XFF ignored |
 | SUI_ALLOW_PRIVATE_SUB_URLS | `boolean` | `false` |
 | SUI_SECRETBOX_KEY | `string` | none, falls back to `settings.secret` |

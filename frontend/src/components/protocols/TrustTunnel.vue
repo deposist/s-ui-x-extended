@@ -42,9 +42,6 @@
           </template>
         </v-select>
       </v-col>
-      <v-col cols="12" sm="6" md="4">
-        <v-text-field type="number" hide-details label="CWND" v-model.number="data.cwnd"></v-text-field>
-      </v-col>
     </v-row>
 
     <v-card v-if="direction == 'out'" border density="compact" color="background" style="margin-top: 8px;">
@@ -70,6 +67,7 @@
 </template>
 
 <script lang="ts">
+import { trustTunnelCongestion } from '@/types/recommended'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
@@ -81,7 +79,7 @@ export default {
   components: {FieldHint},
   data() {
     return {
-      congestionControllers: ['bbr', 'bbr_standard', 'bbr2', 'bbr2_variant', 'cubic', 'reno'],
+      congestionControllers: trustTunnelCongestion,
     }
   },
   created() {

@@ -89,6 +89,7 @@ export default {
     system: "سیستم",
   },
   pages: {
+    providers: "ارائه‌دهندگان",
     login: "ورود",
     home: "داشبورد",
     inbounds: "ورودی‌ها",

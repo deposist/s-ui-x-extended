@@ -69,7 +69,11 @@ func TestSnellSubscriptionTraffic(t *testing.T) {
 			}
 			out["tag"] = "test-client"
 			server := core.NewCore()
-			defer server.Stop()
+			defer func() {
+				if err := server.Stop(); err != nil {
+					t.Errorf("stop server: %v", err)
+				}
+			}()
 			start := func() {
 				t.Helper()
 				conf, err := panel.GetConfig(`{"log":{"disabled":true}}`)
@@ -99,7 +103,11 @@ func TestSnellSubscriptionTraffic(t *testing.T) {
 				if err := peer.Start(cfg); err != nil {
 					t.Fatal(err)
 				}
-				defer peer.Stop()
+				defer func() {
+					if err := peer.Stop(); err != nil {
+						t.Errorf("stop peer: %v", err)
+					}
+				}()
 				ob, ok := peer.OutboundManager().Outbound("test-client")
 				if !ok {
 					t.Fatal("subscription is missing from the client core")

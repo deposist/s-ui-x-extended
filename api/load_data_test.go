@@ -75,7 +75,14 @@ func TestLoadDataReturnsAuthoritativeRevisionForFullAndUnchangedResponses(t *tes
 		return payload
 	}
 
+	if err := apiService.ProviderService.Save(database.GetDB(), "new", []byte(`{"tag":"office","type":"inline","outbounds":[{"type":"direct","tag":"local-office"}]}`)); err != nil {
+		t.Fatal(err)
+	}
 	full := load("http://panel.example/api/load")
+	providers, ok := full["providers"].(*[]map[string]any)
+	if !ok || providers == nil || len(*providers) != 1 || (*providers)[0]["tag"] != "office" {
+		t.Fatalf("expected the saved provider on a full page load, got %#v", full["providers"])
+	}
 	revision, ok := full["revision"].(int64)
 	if !ok || revision <= 0 {
 		t.Fatalf("expected positive authoritative revision, got %#v", full["revision"])
@@ -87,6 +94,9 @@ func TestLoadDataReturnsAuthoritativeRevisionForFullAndUnchangedResponses(t *tes
 	unchanged := load("http://panel.example/api/load?lu=" + strconv.FormatInt(revision, 10))
 	if unchanged["revision"] != revision {
 		t.Fatalf("revision changed without a server update: got %#v want %d", unchanged["revision"], revision)
+	}
+	if _, ok := unchanged["providers"]; ok {
+		t.Fatal("unchanged response unexpectedly included providers")
 	}
 	if _, ok := unchanged["config"]; ok {
 		t.Fatalf("unchanged response unexpectedly included config: %#v", unchanged)

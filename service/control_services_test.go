@@ -113,7 +113,11 @@ func TestManagerAPIServiceTraffic(t *testing.T) {
 			if err := server.Start(*config); err != nil {
 				t.Fatal(err)
 			}
-			defer server.Stop()
+			defer func() {
+				if err := server.Stop(); err != nil {
+					t.Errorf("stop server: %v", err)
+				}
+			}()
 			if protocol == "http" {
 				httpClient := &http.Client{Timeout: 3 * time.Second}
 				resp, err := httpClient.Get(fmt.Sprintf("http://127.0.0.1:%d/manager/v1/version", port))
@@ -130,7 +134,11 @@ func TestManagerAPIServiceTraffic(t *testing.T) {
 			if err := client.Start([]byte(clientConfig)); err != nil {
 				t.Fatal(err)
 			}
-			defer client.Stop()
+			defer func() {
+				if err := client.Stop(); err != nil {
+					t.Errorf("stop client: %v", err)
+				}
+			}()
 			if err := client.WithFleetManager(func(manager CM.Manager) error {
 				_, err := manager.GetNodes(map[string][]string{})
 				return err

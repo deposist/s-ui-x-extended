@@ -21,7 +21,7 @@
               <v-text-field v-model="provider.tag" :label="$t('objects.tag')" hide-details></v-text-field>
             </v-col>
           </v-row>
-          <Inline v-if="provider.type == providerTypes.Inline" :data="provider" />
+          <Inline v-if="provider.type == providerTypes.Inline" :data="provider" @invalid="invalidList = $event" />
           <Local v-if="provider.type == providerTypes.Local" :data="provider" />
           <Remote v-if="provider.type == providerTypes.Remote" :data="provider" :tags="tags" />
           <CoreOptionsEditor v-model="provider" scope="Provider" />
@@ -40,7 +40,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
-          :disabled="loading"
+          :disabled="loading || invalidList"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -66,11 +66,13 @@ export default {
       provider: createProvider("remote", { "tag": "" }),
       title: "add",
       loading: false,
+      invalidList: false,
       providerTypes: ProviderTypes,
     }
   },
   methods: {
     updateData(id: number) {
+      this.invalidList = false
       if (id > 0) {
         const newData = JSON.parse(this.$props.data)
         this.provider = createProvider(newData.type, newData)
@@ -82,6 +84,7 @@ export default {
       }
     },
     changeType() {
+      this.invalidList = false
       // Tag change only when adding a provider
       const tag = this.$props.id > 0 ? this.provider.tag : this.provider.type + "-" + RandomUtil.randomSeq(3)
       const prevConfig = { id: this.provider.id, tag: tag }
@@ -93,7 +96,7 @@ export default {
     },
     async saveChanges() {
       // Guard against double-submit (button is also :disabled while loading).
-      if (!this.$props.visible || this.loading) return
+      if (!this.$props.visible || this.loading || this.invalidList) return
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("provider", this.$props.id, this.provider.tag)
       if (isDuplicatedTag) return

@@ -59,13 +59,7 @@ export interface mKCP extends TransportBasics {
   seed?: string
 }
 
-export interface QUIC extends TransportBasics {
-  security?: string
-  key?: string
-  header?: {
-    type?: string
-  }
-}
+export type QUIC = TransportBasics
 
 export interface XHTTPXmux {
   max_concurrency?: string
@@ -80,7 +74,7 @@ export interface XHTTPBase {
   host?: string
   path?: string
   headers?: {}
-  domain_strategy?: string
+  congestion_controller?: string
   x_padding_bytes?: string
   no_grpc_header?: boolean
   no_sse_header?: boolean
@@ -114,6 +108,8 @@ export interface XHTTPDownload extends XHTTPBase {
 }
 
 export interface XHTTP extends TransportBasics, XHTTPBase {
+  session_id_table?: string
+  session_id_length?: string | number | { from: number, to: number }
   mode?: string
   download?: XHTTPDownload
 }

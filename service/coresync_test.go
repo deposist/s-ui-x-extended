@@ -73,7 +73,9 @@ func TestApplyPostCommitCoreChangesNoChangesDoesNothing(t *testing.T) {
 
 	before := coreInstance.GetInstance()
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
-	configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{})
+	if err := configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{}); err != nil {
+		t.Fatal(err)
+	}
 
 	if coreInstance.GetInstance() != before {
 		t.Fatal("empty plan must not restart the core")
@@ -92,9 +94,11 @@ func TestApplyPostCommitCoreChangesHotReloadOutbounds(t *testing.T) {
 
 	before := coreInstance.GetInstance()
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
-	configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
+	if err := configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
 		outboundIds: []uint{outbound.Id},
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	if coreInstance.GetInstance() != before {
 		t.Fatal("hot reload plan must not restart the core")
@@ -118,11 +122,13 @@ func TestApplyPostCommitCoreChangesNeedsRestartTriggersRestart(t *testing.T) {
 
 	before := coreInstance.GetInstance()
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
-	configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
+	if err := configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
 		needsCoreRestart: true,
 		restartReason:    "test: captured by selector",
 		outboundIds:      []uint{outbound.Id},
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	if len(recorder.ops) != 0 {
 		t.Fatalf("restart plan must not hot-reload, got ops %v", recorder.ops)
@@ -153,9 +159,11 @@ func TestApplyPostCommitCoreChangesFailedHotReloadEscalatesToRestart(t *testing.
 
 	before := coreInstance.GetInstance()
 	configService := NewConfigServiceWithRuntime(NewRuntime(coreInstance))
-	configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
+	if err := configService.applyPostCommitCoreChangesLocked(postCommitCorePlan{
 		outboundIds: []uint{outbound.Id},
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	after := coreInstance.GetInstance()
 	if after == before {

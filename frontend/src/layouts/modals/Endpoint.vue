@@ -106,8 +106,8 @@
           @refreshPeerKey="refreshWgPeerKey" />
         <Warp v-if="endpoint.type == epTypes.Warp" :data="endpoint" />
         <TailscaleVue v-if="endpoint.type == epTypes.Tailscale" :data="endpoint" />
-        <VpnServer v-if="endpoint.type == epTypes.VpnServer" :data="endpoint" :field-hints="currentFieldHints" />
-        <VpnClient v-if="endpoint.type == epTypes.VpnClient" :data="endpoint" :field-hints="currentFieldHints" />
+        <VpnServer v-if="endpoint.type == epTypes.VpnServer" :data="endpoint" :field-hints="currentFieldHints" @invalid="invalidTransport = $event" />
+        <VpnClient v-if="endpoint.type == epTypes.VpnClient" :data="endpoint" :field-hints="currentFieldHints" @invalid="invalidTransport = $event" />
         <OpenVPNEndpoint v-if="endpoint.type == epTypes.OpenVPNClient || endpoint.type == epTypes.OpenVPNServer" :data="endpoint" :field-hints="currentFieldHints" />
         <OpenConnect v-if="endpoint.type == epTypes.OpenConnect" :data="endpoint" :field-hints="currentFieldHints" />
         <Dial v-if="!noDial.includes(endpoint.type)" :dial="endpoint" :field-hints="currentFieldHints" />
@@ -126,7 +126,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
-          :disabled="loading"
+          :disabled="loading || invalidTransport"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -166,6 +166,7 @@ export default {
       tab: "t1",
       loading: false,
       typeGeneration: 0,
+      invalidTransport: false,
       // Availability rows from /api/capabilities: types not compiled into this
       // binary or not implemented on this platform stay visible but disabled.
       capabilityRows: <CapabilityRow[]>[],
@@ -183,6 +184,7 @@ export default {
   },
   methods: {
     async updateData(id: number) {
+      this.invalidTransport = false
       this.typeGeneration++
       // Never auto-suggest over a stored endpoint; the flag only turns on
       // again when the admin flips the managed switch in this session.
@@ -211,6 +213,7 @@ export default {
       applyEndpointRecommendedValues(this.endpoint)
     },
     async changeType() {
+      this.invalidTransport = false
       const generation = ++this.typeGeneration
       const type = this.endpoint.type
       // Tag change only in add endpoint
@@ -276,7 +279,7 @@ export default {
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible || this.loading) return
+      if (!this.$props.visible || this.loading || this.invalidTransport) return
       
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("endpoint",this.endpoint.id, this.endpoint.tag)

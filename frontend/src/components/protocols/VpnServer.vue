@@ -73,16 +73,15 @@
 
     <v-card :subtitle="$t('types.vpn.inbounds')" class="mt-2">
       <v-card-text>
-        <v-textarea
-          v-model="inboundsJson"
-          :error-messages="inboundsError ? [inboundsError] : []"
+        <ProtocolJson
+          v-model="data.inbounds"
+          :label="$t('types.vpn.inbounds')"
           :hint="$t('types.vpn.inboundsHint')"
-          persistent-hint
-          variant="outlined"
-          auto-grow
-          rows="8"
-          :style="{ 'font-family': 'monospace' }">
-        </v-textarea>
+          :invalid-message="$t('types.vpn.inboundsArrayError')"
+          :rows="8"
+          multiple
+          @invalid="$emit('invalid', $event)"
+        />
       </v-card-text>
     </v-card>
 
@@ -105,10 +104,12 @@
 </template>
 
 <script lang="ts">
+import ProtocolJson from '@/components/protocols/ProtocolJson.vue'
 import RandomUtil from '@/plugins/randomUtil'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
+  emits: ['invalid'],
   props: {
     data: { type: Object, required: true },
     fieldHints: { type: Object, default: () => ({}) },
@@ -116,7 +117,6 @@ export default {
   data() {
     return {
       menu: false,
-      inboundsError: "",
     }
   },
   computed: {
@@ -126,29 +126,6 @@ export default {
     },
     users(): any[] {
       return Array.isArray(this.$props.data.users) ? this.$props.data.users : []
-    },
-    inboundsJson: {
-      get(): string {
-        return JSON.stringify(Array.isArray(this.$props.data.inbounds) ? this.$props.data.inbounds : [], null, 2)
-      },
-      set(v: string) {
-        if (v.trim().length === 0) {
-          this.$props.data.inbounds = []
-          this.inboundsError = ""
-          return
-        }
-        try {
-          const parsed = JSON.parse(v)
-          if (!Array.isArray(parsed)) {
-            this.inboundsError = this.$t('types.vpn.inboundsArrayError')
-            return
-          }
-          this.$props.data.inbounds = parsed
-          this.inboundsError = ""
-        } catch (e: any) {
-          this.inboundsError = e.message
-        }
-      }
     },
   },
   methods: {
@@ -167,6 +144,6 @@ export default {
       this.$props.data.users?.splice(Number(index), 1)
     },
   },
-  components: { FieldHint },
+  components: { FieldHint, ProtocolJson },
 }
 </script>

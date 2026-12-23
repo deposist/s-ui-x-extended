@@ -23,7 +23,7 @@
         <v-card-text>
           <v-row v-if="item.type == 'remote'">
             <v-col>{{ $t('types.provider.url') }}</v-col>
-            <v-col class="text-truncate">{{ item.url ?? '-' }}</v-col>
+            <v-col class="text-truncate">{{ providerHost(item.url) }}</v-col>
           </v-row>
           <v-row v-if="item.type == 'local'">
             <v-col>{{ $t('types.provider.path') }}</v-col>
@@ -81,6 +81,12 @@ const providers = computed((): Provider[] => {
 const detourTags = computed((): string[] => {
   return [...Data().outbounds?.map((o: any) => o.tag), ...Data().endpoints?.map((e: any) => e.tag)]
 })
+
+const providerHost = (value?: string) => {
+  if (!value) return '—'
+  try { return new URL(value).host || '—' }
+  catch { return '—' }
+}
 
 const modal = ref({
   visible: false,

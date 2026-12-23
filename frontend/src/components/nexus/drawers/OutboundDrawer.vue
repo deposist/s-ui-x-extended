@@ -114,6 +114,7 @@
 
 <script lang="ts">
 import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
+import { xhttpError } from '@/components/transports/xhttp'
 import { callError } from '@/utils/callOptions'
 import { OutTypes, createOutbound } from '@/types/outbounds'
 import RandomUtil from '@/plugins/randomUtil'
@@ -268,6 +269,8 @@ export default {
     // could never target. Empty string means the form is valid.
     saveBlockedReason(): string {
       if (this.outbound == undefined) return this.$t('error.invalidData')
+      const transportIssue = xhttpError((this.outbound as Record<string, any>).transport)
+      if (transportIssue) return this.$t('transport.' + transportIssue)
       if (this.outbound.type === OutTypes.Call) {
         const issue = callError(this.outbound as Record<string, any>, 'out')
         if (issue) return this.$t('types.call.' + issue)

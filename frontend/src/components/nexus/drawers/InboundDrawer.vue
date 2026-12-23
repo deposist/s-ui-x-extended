@@ -126,6 +126,7 @@
 
 <script lang="ts">
 import CoreOptionsEditor from '@/components/CoreOptionsEditor.vue'
+import { xhttpError } from '@/components/transports/xhttp'
 import { callError } from '@/utils/callOptions'
 import { InTypes, createInbound, Addr, ShadowTLS } from '@/types/inbounds'
 import {inboundAssignable, HasInData, HasTls, MuxAvailable, OnlyTLS, noListenInboundTypes } from '@/types/capabilities'
@@ -355,6 +356,8 @@ export default {
     saveBlockedReason(): string {
       if (this.loadFailed) return this.$t('error.invalidData')
       if (this.inbound == undefined) return this.$t('error.invalidData')
+      const transportIssue = xhttpError((this.inbound as Record<string, any>).transport)
+      if (transportIssue) return this.$t('transport.' + transportIssue)
       if (this.inbound.type === InTypes.Call) {
         const issue = callError(this.inbound as Record<string, any>, 'in')
         if (issue) return this.$t('types.call.' + issue)

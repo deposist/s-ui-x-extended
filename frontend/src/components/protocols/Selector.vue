@@ -25,12 +25,15 @@
         <v-switch v-model="data.interrupt_exist_connections" color="primary" :label="$t('types.lb.interruptConn')" hide-details></v-switch>
       </v-col>
     </v-row>
+    <GroupProviders :data="data" />
   </v-card>
 </template>
 
 <script lang="ts">
+import GroupProviders from './GroupProviders.vue'
 
 export default {
+  components: { GroupProviders },
   props: ['data','tags'],
   data() {
     return {}

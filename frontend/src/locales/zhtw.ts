@@ -89,6 +89,7 @@ export default {
     system: "系統",
   },
   pages: {
+    providers: "提供者",
     login: "登入",
     home: "儀表板",
     inbounds: "入站管理",

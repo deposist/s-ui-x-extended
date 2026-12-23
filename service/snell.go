@@ -20,10 +20,10 @@ func validateSnell(data []byte) error {
 		return err
 	}
 	if options.PSK == "" || options.Version == 6 && (len(options.PSK) < 12 || len(options.PSK) > 255) {
-		return errors.New("Snell requires a PSK (12 to 255 bytes for version 6)")
+		return errors.New("provide a Snell PSK (12 to 255 bytes for version 6)")
 	}
 	if len(options.UserKey) > 255 {
-		return errors.New("Snell user key exceeds 255 bytes")
+		return errors.New("the Snell user key exceeds 255 bytes")
 	}
 	if !slices.Contains([]string{"", "none", "http", "tls"}, options.ObfsMode) ||
 		!slices.Contains([]string{"", "default", "unshaped", "unsafe-raw"}, options.Mode) {
@@ -42,7 +42,7 @@ func applySnellUsers(inbound map[string]any, users []json.RawMessage) error {
 	delete(inbound, "snell_psk_only")
 	if shared {
 		if len(users) > 0 {
-			return errors.New("Snell shared-key mode cannot be combined with assigned clients")
+			return errors.New("cannot assign clients in Snell shared-key mode")
 		}
 		delete(inbound, "users")
 		return nil
@@ -60,7 +60,7 @@ func applySnellUsers(inbound map[string]any, users []json.RawMessage) error {
 			return err
 		}
 		if entry.Key == "" || len(entry.Key) > 255 || seen[entry.Key] {
-			return errors.New("Snell needs a unique user key of 1 to 255 bytes for each client")
+			return errors.New("provide a unique Snell user key of 1 to 255 bytes for each client")
 		}
 		seen[entry.Key] = true
 	}

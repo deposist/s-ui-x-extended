@@ -7,6 +7,7 @@ describe('nexus sing-box settings route parity', () => {
     expect(nexusSingBoxSettingsPaths).toEqual(expect.arrayContaining([
       '/inbounds',
       '/outbounds',
+      '/providers',
       '/endpoints',
       '/services',
       '/tls',
@@ -33,11 +34,11 @@ describe('nexus grouped navigation integrity', () => {
     const paths = nexusMenuGroups.flatMap(group => group.items.map(item => item.path))
 
     expect(paths).toEqual(expect.arrayContaining([
-      '/', '/inbounds', '/clients', '/nodes', '/outbounds', '/endpoints', '/services',
+      '/', '/inbounds', '/clients', '/nodes', '/outbounds', '/providers', '/endpoints', '/services',
       '/tls', '/rules', '/dns', '/telegram', '/paid-subscriptions',
       '/admins', '/audit', '/settings', '/donations',
     ]))
-    expect(paths).toHaveLength(16)
+    expect(paths).toHaveLength(17)
   })
 
   it('labels every non-dashboard group with a nav.groups.* key', () => {

@@ -4,7 +4,7 @@ import { login, pickType } from './helpers'
 
 // Smoke coverage for the 2.6.x UI surface:
 //  - the Call protocol appears in the inbound/outbound type pickers and its
-//    form renders the platform select + join link;
+//    form renders the provider and room link;
 //  - the AmneziaWG 3.0 endpoint form renders the timing fields and no longer
 //    exposes the removed 2.0 fields (J1/J2/J3/Itime).
 
@@ -24,9 +24,9 @@ test('call inbound is selectable and renders its form', async ({ page }) => {
   await expect(drawer).toContainText('Add Inbound')
 
   await pickType(page, drawer, 'Call')
-  await expect(fieldWithText(drawer, 'Platform')).toBeVisible()
-  await expect(fieldWithText(drawer, 'Join link')).toBeVisible()
-  await expect(drawer.locator('.v-card-subtitle').filter({ hasText: /^Cookies$/ })).toBeVisible()
+  await expect(drawer.getByRole('combobox', { name: 'Call provider', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('textbox', { name: 'Room link', exact: true })).toBeVisible()
+  await expect(drawer.getByText('Session cookies', { exact: true })).toBeVisible()
   await expect(drawer.locator('.v-card-subtitle').filter({ hasText: /^Listen$/ })).toHaveCount(0)
   await expect(fieldWithText(drawer, 'Address')).toHaveCount(0)
   await expect(fieldWithText(drawer, 'Port')).toHaveCount(0)
@@ -45,7 +45,7 @@ test('trusttunnel inbound shows inbound controls only', async ({ page }) => {
   await pickType(page, drawer, 'TrustTunnel')
   await expect(fieldWithText(drawer, 'Network')).toBeVisible()
   await expect(fieldWithText(drawer, 'Congestion controller')).toBeVisible()
-  await expect(fieldWithText(drawer, 'CWND')).toBeVisible()
+  await expect(fieldWithText(drawer, 'CWND')).toHaveCount(0)
   await expect(drawer.getByRole('checkbox', { name: 'QUIC', exact: true })).toHaveCount(0)
   await expect(drawer.getByRole('checkbox', { name: 'Health check', exact: true })).toHaveCount(0)
   await expect(drawer.locator('.v-card-subtitle').filter({ hasText: /^Multiplex$/ })).toHaveCount(0)
@@ -127,10 +127,14 @@ test('call outbound is selectable and renders its form', async ({ page }) => {
   await expect(drawer).toContainText('Add Outbound')
 
   await pickType(page, drawer, 'Call')
-  await expect(fieldWithText(drawer, 'Platform')).toBeVisible()
-  await expect(fieldWithText(drawer, 'Join link')).toBeVisible()
+  await expect(drawer.getByRole('combobox', { name: 'Call provider', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('textbox', { name: 'Room link', exact: true })).toBeVisible()
   await expect(fieldWithText(drawer, 'Server Address')).toHaveCount(0)
   await expect(fieldWithText(drawer, 'Server Port')).toHaveCount(0)
+  const save = drawer.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeDisabled()
+  await drawer.getByRole('textbox', { name: 'Room link' }).fill('https://example.org/room')
+  await expect(save).toBeEnabled()
 })
 
 test('masque outbound uses its own address fields', async ({ page }) => {
@@ -172,29 +176,52 @@ test('amnezia wireguard form shows AWG 3.0 fields and hides 2.0 fields', async (
 })
 
 for (const kind of ['VpnClient', 'VpnServer']) {
-test(`${kind} save keeps the pool size numeric`, async ({ page }) => {
-  const pageErrors: Error[] = []
-  page.on('pageerror', error => pageErrors.push(error))
-  await login(page)
-  await page.goto('endpoints')
-  await page.getByRole('button', { name: 'Add', exact: true }).first().click()
-  const drawer = page.getByRole('dialog')
-  await pickType(page, drawer, kind)
-  await fieldWithText(drawer, 'Tag').locator('input').fill(`${kind}-e2e-${Date.now()}`)
-  await fieldWithText(drawer, 'Pool size').locator('input').fill('3')
-
-  const saveRequestPromise = page.waitForRequest(request => (
-    request.method() === 'POST'
-    && request.url().endsWith('/api/save')
-    && new URLSearchParams(request.postData() ?? '').get('object') === 'endpoints'
-  ))
-  await drawer.getByRole('button', { name: 'Save', exact: true }).click()
-  const form = new URLSearchParams((await saveRequestPromise).postData() ?? '')
-  const data = JSON.parse(form.get('data') ?? '{}') as Record<string, unknown>
-  expect(data.pool_size).toBe(3)
-  await expect(drawer).toBeHidden()
-  expect(pageErrors).toEqual([])
-})
+  test(`${kind} saves the gateway and validates its nested transport`, async ({ page }) => {
+    test.setTimeout(75_000)
+    const pageErrors: Error[] = []
+    page.on('pageerror', error => pageErrors.push(error))
+    await login(page)
+    await page.goto('endpoints')
+    await page.getByRole('button', { name: 'Add', exact: true }).first().click()
+    const drawer = page.getByRole('dialog')
+    await pickType(page, drawer, kind)
+    const tag = `${kind}-e2e-${Date.now()}`
+    await drawer.getByRole('textbox', { name: 'Tag', exact: true }).fill(tag)
+    await expect(fieldWithText(drawer, 'Pool size')).toHaveCount(0)
+    const gateway = drawer.getByRole('textbox', { name: 'Default gateway' })
+    await gateway.fill('10.0.0.3')
+    const client = kind === 'VpnClient'
+    const transport = drawer.getByRole('textbox', { name: client ? 'Outbound' : 'Inbounds', exact: true })
+    const save = drawer.getByRole('button', { name: 'Save', exact: true })
+    const value = client
+      ? { type: 'socks', server: '127.0.0.1', server_port: 1 }
+      : [{ type: 'socks', listen: '127.0.0.1', listen_port: 0 }]
+    await transport.fill(JSON.stringify(value))
+    await expect(save).toBeEnabled()
+    for (const bad of ['{', client ? '"tag"' : '["tag"]']) {
+      await transport.fill(bad)
+      await expect(transport).toHaveValue(bad)
+      await expect(save).toBeDisabled()
+    }
+    await transport.fill(JSON.stringify(value))
+    const saved = page.waitForRequest(request => (
+      request.method() === 'POST'
+      && request.url().endsWith('/api/save')
+      && new URLSearchParams(request.postData() ?? '').get('object') === 'endpoints'
+    ))
+    await save.click()
+    const form = new URLSearchParams((await saved).postData() ?? '')
+    const data = JSON.parse(form.get('data') ?? '{}') as Record<string, unknown>
+    expect(data.default_gateway).toBe('10.0.0.3')
+    expect(data[client ? 'outbound' : 'inbounds']).toEqual(value)
+    expect(data).not.toHaveProperty('pool_size')
+    await expect(drawer).toBeHidden()
+    await page.reload()
+    await page.getByRole('row').filter({ hasText: tag }).getByRole('button', { name: 'Edit' }).click()
+    await expect(gateway).toHaveValue('10.0.0.3')
+    expect(JSON.parse(await transport.inputValue())).toEqual(value)
+    expect(pageErrors).toEqual([])
+  })
 }
 
 for (const kind of ['inbounds', 'outbounds']) {

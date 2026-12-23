@@ -53,18 +53,18 @@ S-UI-X Extended это веб-панель на собственном форк�
 
 ## Релизы
 
-Руководства по настройке и использованию:
-
-- Руководство на английском: [`docs/INSTRUCTIONS-EN.md`](docs/INSTRUCTIONS-EN.md)
-- Руководство на русском: [`docs/INSTRUCTIONS-RU.md`](docs/INSTRUCTIONS-RU.md)
+- [Как настроить S-UI-X Extended](docs/INSTRUCTIONS-RU.md) — первое подключение и 16 глав с примерами.
+- [Настройки панели](docs/ru/fields.md) — как найти поле и что изменится при его настройке.
+- [Параметры по типам](docs/ru/options.md) и [алфавитный указатель](docs/ru/parameters.md) — для протоколов, правил и служб ядра.
+- [Словарь терминов](docs/ru/glossary.md) и [руководство на английском](docs/INSTRUCTIONS-EN.md).
 
 История релизов и заметки по обновлению:
 
 - Английский changelog: [`CHANGELOG-EN.md`](CHANGELOG-EN.md)
 - Русский changelog: [`CHANGELOG-RU.md`](CHANGELOG-RU.md)
 - Changelog на упрощенном китайском: [`CHANGELOG-ZH.md`](CHANGELOG-ZH.md)
-- Заметки последнего стабильного релиза: [`docs/releases/v1.1.1.md`](docs/releases/v1.1.1.md)
-- Заметки последнего beta-релиза: [`docs/releases/v1.1.2-beta13.md`](docs/releases/v1.1.2-beta13.md)
+- [Что изменилось в v1.1.2 и как обновиться](docs/releases/v1.1.2-ru.md) · [English](docs/releases/v1.1.2.md)
+- [Скачать справочник на русском и английском](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html). Сохраните страницу как HTML и откройте её в браузере. Поиск и переключатель RU/EN работают без интернета.
 - Справка по паритету с upstream: [`docs/releases/v1.5.10-beta7.md`](docs/releases/v1.5.10-beta7.md)
 
 ## Чем отличается от `alireza0/s-ui`
@@ -240,41 +240,29 @@ S-UI-X Extended это веб-панель на собственном форк�
 
 ## Установка или обновление
 
-Для обычных установок используйте stable. Beta нужна только для проверки изменений до стабильного релиза.
+Перед обновлением сделайте резервную копию базы. Если панели связаны, сохраните копию на каждом сервере и обновите обе стороны. [Что изменилось с версии 1.1.1 и как вернуться к прежней версии](docs/releases/v1.1.2-ru.md).
 
-| Канал | Версия | Заметки |
-|---|---|---|
-| Stable | [`v1.1.1`](docs/releases/v1.1.1.md) | Рекомендуется для production. Включает всю линейку 1.1.1: ядро sing-box-extended 1.14, AmneziaWG 3.1 со случайными трейлерами и отключением cookies, эндпоинты OpenVPN, структурированные формы ядра и исправления утечки памяти failover и отката установщика. |
-| Beta | [`v1.1.2-beta13`](docs/releases/v1.1.2-beta13.md) | Панель восстанавливает недостающие номера счетов для старых заказов CryptoBot при обновлении. |
-
-### Linux/macOS, stable
+### Стабильная версия 1.1.2 для Linux
 
 ```sh
-curl -fLsS https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.1/install.sh | sudo bash -s -- v1.1.1
+curl -fLsS https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/install.sh | sudo bash -s -- v1.1.2
+/usr/local/s-ui/sui -v
+systemctl is-active s-ui
 ```
 
-Эта команда устанавливает stable `v1.1.1`. Версию нужно передавать явно: без аргумента установщик выбирает последний stable независимо от тега в URL.
+Передайте `v1.1.2` установщику явно. Без аргумента он выберет последнюю стабильную версию на GitHub независимо от адреса скрипта. После обновления проверьте, что панель показывает версию `1.1.2`, а служба отвечает `active`.
 
-### Linux/macOS, beta
-
-```sh
-curl -fLsS https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2-beta13/install.sh | sudo bash -s -- v1.1.2-beta13
-```
-
-### Локальный clone
+### Установка из локальной копии
 
 ```sh
-git clone --branch v1.1.1 --depth 1 https://github.com/deposist/s-ui-x-extended.git
+git clone --branch v1.1.2 --depth 1 https://github.com/deposist/s-ui-x-extended.git
 cd s-ui-x-extended
-sudo bash install.sh v1.1.1
+sudo bash install.sh v1.1.2
 ```
-Для beta укажите `v1.1.2-beta13` в команде клонирования и аргументе установщика.
-
 
 ### Windows
 
-- Stable: скачайте `v1.1.1` на [странице релиза](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.1), распакуйте ZIP и запустите `install-windows.bat` от имени администратора.
-- Beta: скачайте `v1.1.2-beta13` на [странице релиза](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.2-beta13), распакуйте ZIP и запустите `install-windows.bat` от имени администратора.
+Скачайте `v1.1.2` на [странице релиза](https://github.com/deposist/s-ui-x-extended/releases/tag/v1.1.2), распакуйте ZIP и запустите `install-windows.bat` от имени администратора.
 
 Существующие установки сохраняют settings, users, inbounds, outbounds, clients, TLS, services и tokens. Миграции базы запускаются автоматически при первом старте. Заметки по обновлению и откату находятся в changelog: [EN](CHANGELOG-EN.md), [RU](CHANGELOG-RU.md), [中文](CHANGELOG-ZH.md).
 
@@ -283,15 +271,16 @@ sudo bash install.sh v1.1.1
 <details>
   <summary>Показать шаги ручной установки</summary>
 
-### Linux/macOS
+### Linux
 
 1. Скачайте последнюю версию S-UI-X Extended для вашей системы и архитектуры из GitHub: [https://github.com/deposist/s-ui-x-extended/releases/latest](https://github.com/deposist/s-ui-x-extended/releases/latest)
-2. Необязательно: скачайте последнюю версию `s-ui.sh`: [https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.1/s-ui.sh](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.1/s-ui.sh)
+2. Необязательно: скачайте последнюю версию `s-ui.sh`: [https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/s-ui.sh](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/s-ui.sh)
 3. Необязательно: скопируйте `s-ui.sh` в `/usr/bin/` и выполните `chmod +x /usr/bin/s-ui`.
 4. Распакуйте tar.gz-архив S-UI-X Extended в выбранный каталог и перейдите в распакованную папку.
 5. Скопируйте файлы `*.service` в `/etc/systemd/system/`, затем выполните `systemctl daemon-reload`.
 6. Выполните `systemctl enable s-ui --now`, чтобы включить автозапуск и запустить службу `s-ui`, используемую S-UI-X Extended.
-7. Выполните `systemctl enable sing-box --now`, чтобы запустить службу sing-box.
+
+Ядро запускается вместе с панелью.
 
 ### Windows
 
@@ -311,7 +300,7 @@ sudo -i
 
 systemctl disable s-ui  --now
 
-rm -f /etc/systemd/system/sing-box.service
+rm -f /etc/systemd/system/s-ui.service
 systemctl daemon-reload
 
 rm -fr /usr/local/s-ui
@@ -333,38 +322,15 @@ curl -fsSL https://get.docker.com | sh
 
 Шаг 2: установите S-UI-X Extended
 
-Вариант с Docker Compose:
+Для новой установки на Linux с процессором AMD64 или ARM64 скачайте [файл Docker Compose](docker-compose.yml) в отдельный каталог. В нём уже указана версия `v1.1.2`. Если панель работает в Docker, оставьте существующие тома и укажите `ghcr.io/deposist/s-ui-x-extended:v1.1.2` в своём файле Compose. Смена каталога или имени тома может создать пустую базу.
 
-```shell
-services:
-  s-ui:
-    image: ghcr.io/deposist/s-ui-x-extended
-    container_name: s-ui-x-extended
-    hostname: "s-ui-x-extended"
-    network_mode: host
-    volumes:
-      - "./db:/app/db"
-      - "./cert:/app/cert"
-    tty: true
-    restart: unless-stopped
-    entrypoint: "./entrypoint.sh"
+```sh
+docker compose pull s-ui
+docker compose up -d s-ui
+docker compose ps s-ui
 ```
 
-`docker compose up -d`
-
-Прямой запуск через Docker:
-
-```shell
-mkdir s-ui-x-extended && cd s-ui-x-extended
-
-docker run -itd \
-    --network host \
-    -v $PWD/db/:/app/db/ \
-    -v $PWD/cert/:/root/cert/ \
-    --name s-ui-x-extended \
-    --restart=unless-stopped \
-    ghcr.io/deposist/s-ui-x-extended
-```
+Файл проекта использует сеть хоста. Если вы изменили порт, путь или протокол панели, задайте `SUI_HEALTHCHECK_URL` для нового адреса входа. [Пример и проверка](docs/ru/server.md).
 
 Самостоятельная сборка образа:
 
@@ -427,25 +393,9 @@ go build -o sui main.go
 
 ## Переменные окружения
 
-<details>
-  <summary>Показать подробности</summary>
+В [руководстве по запуску на сервере](docs/ru/server.md) описаны переменные окружения, их исходные значения, настройка за обратным прокси и примеры для systemd и Docker.
 
-### Использование
-
-| Переменная | Тип | Значение по умолчанию |
-| -------------- | :--------------------------------------------: | :------------ |
-| SUI_LOG_LEVEL | `"debug"` \| `"info"` \| `"warn"` \| `"error"` | `"info"` |
-| SUI_DEBUG | `boolean` | `false` |
-| SUI_BIN_FOLDER | `string` | `"bin"` |
-| SUI_DB_FOLDER | `string` | `"db"` |
-| SINGBOX_API | `string` | - |
-| SUI_TRUSTED_PROXIES | список CIDR/IP через запятую | нет, XFF игнорируется |
-| SUI_ALLOW_PRIVATE_SUB_URLS | `boolean` | `false` |
-| SUI_SECRETBOX_KEY | `string` | нет, fallback на `settings.secret` |
-
-Для systemd-установок через `install.sh` S-UI-X Extended один раз генерирует стабильный `SUI_SECRETBOX_KEY` в `/etc/s-ui/secretbox.env`, один раз показывает сгенерированное значение и подключает файл через systemd drop-in. Держите этот файл в секрете и сохраняйте тот же ключ при обновлениях и восстановлении.
-
-</details>
+При установке через `install.sh` в системе с systemd панель создаёт ключ `SUI_SECRETBOX_KEY` и сохраняет его в `/etc/s-ui/secretbox.env`. Держите этот файл в секрете. Для восстановления [сохраните ключи](docs/ru/server.md#какие-ключи-сохранить-при-переезде) отдельно от копии базы.
 
 ## SSL-сертификаты
 

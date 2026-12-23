@@ -5,6 +5,7 @@ export type NexusCountKey =
   | 'inbounds'
   | 'clients'
   | 'outbounds'
+  | 'providers'
   | 'endpoints'
   | 'services'
   | 'tlsConfigs'
@@ -36,6 +37,7 @@ export const nexusMenuGroups: NexusMenuGroup[] = [
       { title: 'pages.clients', icon: 'lucide:users', path: '/clients', countKey: 'clients' },
       { title: 'pages.nodes', icon: 'lucide:network', path: '/nodes' },
       { title: 'pages.outbounds', icon: 'lucide:arrow-up-right', path: '/outbounds', singBoxSettings: true, countKey: 'outbounds' },
+      { title: 'pages.providers', icon: 'lucide:list', path: '/providers', singBoxSettings: true, countKey: 'providers' },
       { title: 'pages.endpoints', icon: 'lucide:globe', path: '/endpoints', singBoxSettings: true, countKey: 'endpoints' },
       { title: 'pages.services', icon: 'lucide:server', path: '/services', singBoxSettings: true, countKey: 'services' },
     ],

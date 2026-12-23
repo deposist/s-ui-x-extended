@@ -12,6 +12,7 @@
         ></v-combobox>
       </v-col>
     </v-row>
+    <GroupProviders :data="data" />
     <v-row>
       <v-col cols="12" sm="6" v-if="optionUrl">
         <v-text-field v-model="data.url" :label="$t('types.lb.testUrl')" hide-details></v-text-field>
@@ -79,8 +80,10 @@
 </template>
 
 <script lang="ts">
+import GroupProviders from './GroupProviders.vue'
 
 export default {
+  components: { GroupProviders },
   props: ['data', 'tags'],
   data() {
     return {

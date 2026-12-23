@@ -60,7 +60,7 @@ func schemaContext() context.Context {
 // ConfigSchema describes the options registered by this binary. It contains
 // types and constraints only, never values from the running configuration.
 var ConfigSchema = sync.OnceValues(func() (json.RawMessage, error) {
-	document, err := schema.Generate(schemaContext(), reflect.TypeFor[option.Options]())
+	document, err := schema.Generate(schemaContext(), reflect.TypeFor[panelOptions]())
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +73,13 @@ var ConfigSchema = sync.OnceValues(func() (json.RawMessage, error) {
 	omitUnusedOptions(root, "Endpoint", "vpn-client", "pool_size", "reconnect_delay", "reject_delay")
 	omitUnusedOptions(root, "Endpoint", "vpn-server", "pool_size")
 	omitUnusedOptions(root, "Service", "manager", "inbounds")
+	// Memory protection is a service. The DNS cache now manages its own expiry.
+	omitUnusedOptions(root, "DebugOptions", "", "oom_killer")
+	omitUnusedOptions(root, "CacheFileOptions", "", "rdrc_timeout")
+	// All three QUIC controllers compute their own congestion window.
+	for _, pair := range [][2]string{{"Inbound", "trusttunnel"}, {"Outbound", "trusttunnel"}, {"Outbound", "masque"}} {
+		omitUnusedOptions(root, pair[0], pair[1], "cwnd")
+	}
 	return json.Marshal(root)
 })
 
@@ -80,11 +87,14 @@ func omitUnusedOptions(root map[string]any, category, kind string, names ...stri
 	defs, _ := root["$defs"].(map[string]any)
 	registry, _ := defs[category].(map[string]any)
 	variants, _ := registry["oneOf"].([]any)
+	if kind == "" {
+		variants = []any{registry}
+	}
 	for _, item := range variants {
 		variant, _ := item.(map[string]any)
 		properties, _ := variant["properties"].(map[string]any)
 		discriminator, _ := properties["type"].(map[string]any)
-		if discriminator["const"] != kind {
+		if kind != "" && discriminator["const"] != kind {
 			continue
 		}
 		for _, name := range names {

@@ -45,6 +45,7 @@ describe('shared app menu', () => {
       '/inbounds',
       '/outbounds',
       '/endpoints',
+      '/providers',
       '/services',
       '/tls',
       '/basics',

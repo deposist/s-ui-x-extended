@@ -89,6 +89,7 @@ export default {
     system: "跟随系统",
   },
   pages: {
+    providers: "提供商",
     login: "登录",
     home: "仪表盘",
     inbounds: "入站管理",

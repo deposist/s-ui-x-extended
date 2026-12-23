@@ -81,14 +81,24 @@ test('personal ops pack doctor presets delivery and client diagnosis smoke', asy
   await expect(page.getByText(clientName)).toBeVisible()
   const row = page.locator('.nexus-data-table__row').filter({ hasText: clientName })
 
+  const firstCheck = page.waitForRequest(request => request.url().endsWith('/api/doctor/client'))
   await row.getByRole('button', { name: 'Diagnose' }).click()
   const diagnosis = page.getByRole('dialog').filter({ hasText: 'Client Diagnosis' })
   await expect(diagnosis).toBeVisible()
-  const diagnosisReportItem = diagnosis.getByText(/Client enabled|Client inbounds|Subscription formats/).first()
-  if (!(await diagnosisReportItem.isVisible().catch(() => false))) {
-    await diagnosis.getByRole('button', { name: 'Run Doctor' }).click()
-  }
+  const payload = new URLSearchParams((await firstCheck).postData() || '')
+  expect(JSON.parse(payload.get('data') || '{}').target).toBe('')
+  const diagnosisReportItem = diagnosis.getByText('Client enabled', { exact: true }).first()
   await expect(diagnosisReportItem).toBeVisible({ timeout: 30_000 })
+
+  const target = diagnosis.getByRole('textbox', { name: 'Optional test target' })
+  await target.fill('invalid-url')
+  await diagnosis.getByRole('button', { name: 'Run Doctor' }).click()
+  await expect(diagnosis.getByText(/check target must be an HTTPS URL/)).toBeVisible()
+  await expect(diagnosisReportItem).toBeHidden()
+  await target.clear()
+  await diagnosis.getByRole('button', { name: 'Run Doctor' }).click()
+  await expect(diagnosisReportItem).toBeVisible({ timeout: 30_000 })
+  await expect(diagnosis.getByText(/check target must be an HTTPS URL/)).toBeHidden()
   await page.keyboard.press('Escape')
 
   await row.getByRole('button', { name: 'Delivery' }).click()

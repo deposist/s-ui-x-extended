@@ -18,8 +18,11 @@
               v-model="target"
               clearable
               density="compact"
-              hide-details
+              :hint="$t('doctor.testTargetHint')"
+              persistent-hint
               :label="$t('doctor.testTarget')"
+              placeholder="https://www.gstatic.com/generate_204"
+              persistent-placeholder
               variant="outlined"
             />
           </v-col>
@@ -38,7 +41,16 @@
         </v-row>
 
         <v-alert
-          v-if="report"
+          v-if="error"
+          class="mt-4"
+          density="compact"
+          type="error"
+          variant="tonal"
+        >
+          {{ error }}
+        </v-alert>
+        <v-alert
+          v-else-if="report"
           class="mt-4"
           density="compact"
           :type="alertType"
@@ -75,7 +87,7 @@
         </v-list>
 
         <v-empty-state
-          v-else
+          v-else-if="!error"
           icon="lucide:activity"
           :text="$t('doctor.noReport')"
           :title="$t('doctor.notRun')"
@@ -124,7 +136,9 @@ defineEmits<{
 const { t } = useI18n()
 const loading = ref(false)
 const report = ref<DoctorReport>()
-const target = ref('https://www.gstatic.com/generate_204')
+const target = ref<string | null>('')
+const error = ref('')
+let requestId = 0
 const formatDate = (timestamp: number) => new Date(timestamp * 1000).toLocaleString()
 
 const severityColor = (severity: DoctorSeverity) => {
@@ -146,20 +160,31 @@ const alertType = computed(() => {
 })
 
 const run = async () => {
-  if (!props.id) return
+  if (!props.id || loading.value) return
+  const current = ++requestId
   loading.value = true
-  const msg = await HttpUtils.post('api/doctor/client', {
-    data: JSON.stringify({ clientId: props.id, target: target.value }),
-  })
-  if (msg.success) {
-    report.value = msg.obj as DoctorReport
+  report.value = undefined
+  error.value = ''
+  try {
+    const msg = await HttpUtils.post('api/doctor/client', {
+      data: JSON.stringify({ clientId: props.id, target: target.value?.trim() || '' }),
+    })
+    if (current !== requestId) return
+    if (msg.success && msg.obj) {
+      report.value = msg.obj as DoctorReport
+    } else {
+      error.value = msg.msg || t('failed')
+    }
+  } finally {
+    if (current === requestId) loading.value = false
   }
-  loading.value = false
 }
 
-watch(() => props.visible, (visible) => {
+watch(() => [props.visible, props.id] as const, ([visible]) => {
+  requestId++
+  loading.value = false
   if (visible) {
-    report.value = undefined
+    target.value = ''
     void run()
   }
 })

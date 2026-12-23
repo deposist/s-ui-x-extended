@@ -42,68 +42,35 @@
 
     <v-card :subtitle="$t('types.vpn.outbound')" class="mt-2">
       <v-card-text>
-        <v-textarea
-          v-model="outboundJson"
-          :error-messages="outboundError ? [outboundError] : []"
+        <ProtocolJson
+          v-model="data.outbound"
+          :label="$t('types.vpn.outbound')"
           :hint="$t('types.vpn.outboundHint')"
-          persistent-hint
-          variant="outlined"
-          auto-grow
-          rows="8"
-          :style="{ 'font-family': 'monospace' }">
-        </v-textarea>
+          :invalid-message="$t('types.vpn.outboundObjectError')"
+          :rows="8"
+          @invalid="$emit('invalid', $event)"
+        />
       </v-card-text>
     </v-card>
   </v-card>
 </template>
 
 <script lang="ts">
+import ProtocolJson from '@/components/protocols/ProtocolJson.vue'
 import RandomUtil from '@/plugins/randomUtil'
 import FieldHint from '@/components/FieldHint.vue'
 
 export default {
+  emits: ['invalid'],
   props: {
     data: { type: Object, required: true },
     fieldHints: { type: Object, default: () => ({}) },
-  },
-  data() {
-    return {
-      outboundError: "",
-    }
-  },
-  computed: {
-    outboundJson: {
-      get(): string {
-        const outbound = typeof this.$props.data.outbound == 'object' && !Array.isArray(this.$props.data.outbound) && this.$props.data.outbound != null
-          ? this.$props.data.outbound
-          : {}
-        return JSON.stringify(outbound, null, 2)
-      },
-      set(v: string) {
-        if (v.trim().length === 0) {
-          this.$props.data.outbound = {}
-          this.outboundError = ""
-          return
-        }
-        try {
-          const parsed = JSON.parse(v)
-          if (typeof parsed != 'object' || Array.isArray(parsed) || parsed == null) {
-            this.outboundError = this.$t('types.vpn.outboundObjectError')
-            return
-          }
-          this.$props.data.outbound = parsed
-          this.outboundError = ""
-        } catch (e: any) {
-          this.outboundError = e.message
-        }
-      }
-    },
   },
   methods: {
     genKey(): string {
       return RandomUtil.randomUUID()
     },
   },
-  components: { FieldHint },
+  components: { FieldHint, ProtocolJson },
 }
 </script>

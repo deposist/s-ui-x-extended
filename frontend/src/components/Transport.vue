@@ -25,7 +25,7 @@
     <HttpUpgrade v-if="Transport.type == trspTypes.HTTPUpgrade" :transport="Transport" />
     <Xhttp v-if="Transport.type == trspTypes.XHTTP" :transport="Transport" />
     <Mkcp v-if="Transport.type == trspTypes.mKCP" :transport="Transport" />
-    <Quic v-if="Transport.type == trspTypes.QUIC" :transport="Transport" />
+    <Quic v-if="Transport.type == trspTypes.QUIC" />
   </v-card>
 </template>
 

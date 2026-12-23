@@ -166,6 +166,7 @@
 </template>
 
 <script lang="ts">
+import { xhttpError } from '@/components/transports/xhttp'
 import { callError } from '@/utils/callOptions'
 import { InTypes, createInbound, Addr, ShadowTLS } from '@/types/inbounds'
 import {inboundAssignable, HasInData, HasTls, MuxAvailable, OnlyTLS, noListenInboundTypes } from '@/types/capabilities'
@@ -396,6 +397,7 @@ export default {
       if (this.loadFailed) return false
       if (this.inbound == undefined) return false
       if (this.inbound.tag == "") return false
+      if (xhttpError((this.inbound as Record<string, any>).transport)) return false
       if (this.inbound.type === InTypes.Call && callError(this.inbound as Record<string, any>, 'in')) return false
       if (this.inbound.listen_port > 65535 || this.inbound.listen_port < 1) return false
       if (this.OnlyTLS.includes(this.inbound.type) && this.inbound.tls_id == 0) return false

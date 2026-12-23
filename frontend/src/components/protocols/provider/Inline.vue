@@ -2,16 +2,15 @@
   <v-card subtitle="Inline">
     <v-card :subtitle="$t('types.provider.outbounds')" class="mt-2">
       <v-card-text>
-        <v-textarea
-          v-model="outboundsJson"
-          :error-messages="outboundsError ? [outboundsError] : []"
+        <ProtocolJson
+          v-model="data.outbounds"
+          :label="$t('types.provider.outbounds')"
           :hint="$t('types.provider.outboundsHint')"
-          persistent-hint
-          variant="outlined"
-          auto-grow
-          rows="10"
-          :style="{ 'font-family': 'monospace' }">
-        </v-textarea>
+          :invalid-message="$t('types.provider.outboundsArrayError')"
+          :rows="10"
+          multiple
+          @invalid="$emit('invalid', $event)"
+        />
       </v-card-text>
     </v-card>
     <v-row class="mt-1">
@@ -29,43 +28,15 @@
 </template>
 
 <script lang="ts">
+import ProtocolJson from '@/components/protocols/ProtocolJson.vue'
 import HealthCheck from './HealthCheck.vue'
 
 export default {
   props: { data: { type: Object, required: true } },
-  components: { HealthCheck },
-  data() {
-    return {
-      outboundsError: "",
-    }
-  },
+  components: { HealthCheck, ProtocolJson },
+  emits: ['invalid'],
   created() {
-    if (!Array.isArray(this.$props.data.outbounds)) this.$props.data.outbounds = []
-  },
-  computed: {
-    outboundsJson: {
-      get(): string {
-        return JSON.stringify(this.$props.data.outbounds ?? [], null, 2)
-      },
-      set(v: string) {
-        if (v.trim().length === 0) {
-          this.$props.data.outbounds = []
-          this.outboundsError = ""
-          return
-        }
-        try {
-          const parsed = JSON.parse(v)
-          if (!Array.isArray(parsed)) {
-            this.outboundsError = this.$t('types.provider.outboundsArrayError')
-            return
-          }
-          this.$props.data.outbounds = parsed
-          this.outboundsError = ""
-        } catch (e: any) {
-          this.outboundsError = e.message
-        }
-      }
-    },
+    if (this.$props.data.outbounds == null) this.$props.data.outbounds = []
   },
 }
 </script>

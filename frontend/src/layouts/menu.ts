@@ -15,7 +15,7 @@ export const appMenu: MenuItem[] = [
   { title: 'pages.clients', icon: 'mdi-account-multiple', path: '/clients' },
   { title: 'pages.outbounds', icon: 'mdi-cloud-upload', path: '/outbounds', singBoxSettings: true },
   { title: 'pages.endpoints', icon: 'mdi-cloud-tags', path: '/endpoints', singBoxSettings: true },
-  { title: 'pages.providers', icon: 'mdi-cloud-sync', path: '/providers' },
+  { title: 'pages.providers', icon: 'mdi-cloud-sync', path: '/providers', singBoxSettings: true },
   { title: 'pages.services', icon: 'mdi-server', path: '/services', singBoxSettings: true },
   { title: 'pages.nodes', icon: 'mdi-server-network', path: '/nodes' },
   { title: 'pages.tls', icon: 'mdi-certificate', path: '/tls', singBoxSettings: true },
