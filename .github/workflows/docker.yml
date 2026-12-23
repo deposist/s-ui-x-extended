@@ -8,6 +8,10 @@ on:
         required: true
         default: "v1.1.2"
         type: string
+      refresh_alpine:
+        description: "Upgrade Alpine runtime packages when rebuilding an older release"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -63,6 +67,25 @@ jobs:
           tag: ${{ needs.release-ref.outputs.tag }}
           expected_commit: ${{ needs.release-ref.outputs.commit }}
 
+      - name: Refresh Alpine packages for an existing release
+        id: runtime
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_alpine
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -qx 'RUN apk upgrade --no-cache' Dockerfile; then
+            exit 0
+          fi
+          # Keep the release checkout and its pinned base images intact.
+          file="$RUNNER_TEMP/Dockerfile.runtime"
+          awk '
+            /^FROM / { alpine = ($2 ~ /^alpine:.*@sha256:/) }
+            { print }
+            /^FROM / && alpine { print "RUN apk upgrade --no-cache"; count++ }
+            END { if (!alpine || count != 1) exit 1 }
+          ' Dockerfile > "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4
 
@@ -81,7 +104,7 @@ jobs:
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
         with:
           context: .
-          file: Dockerfile
+          file: ${{ steps.runtime.outputs.file || 'Dockerfile' }}
           platforms: ${{ matrix.platform }}
           push: true
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true
