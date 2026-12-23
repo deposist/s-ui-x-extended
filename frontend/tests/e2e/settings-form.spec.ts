@@ -366,3 +366,36 @@ test('settings search opens conditional core controls, Telegram and regional dow
   await expect(page.locator('.regional-preset-drawer__body')).toBeVisible()
   await expect(page.locator('[data-setting="ruleSetDownloadMode"] input').first()).toBeFocused()
 })
+
+test('installed release notes switch language and keep project links usable on mobile', async ({ page }) => {
+  await login(page)
+  const issue = 'https://github.com/deposist/s-ui-x-extended/issues/11'
+  let notes = [
+    '# S-UI-X Extended 1.1.2', '## Русский', '### Подписки', '- Форматы [#11](' + issue + ')',
+    '## English', '### Subscriptions', '- Formats [#11](' + issue + ')',
+    'A [plain link](https://example.org/other) and <b>literal markup</b>.',
+  ].join('\n')
+  await page.route('**/api/update/status', route => route.fulfill({ json: {
+    success: true, msg: '', obj: {
+      current: '1.1.2', latest: 'v1.1.2', channel: 'main', updateAvailable: false, releaseNotes: notes,
+    },
+  } }))
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('settings?tab=maintenance')
+  const region = page.getByRole('region', { name: 'Release notes' })
+  await expect(region.getByText('Subscriptions', { exact: true })).toBeVisible()
+  await expect(region.getByText('Подписки', { exact: true })).toHaveCount(0)
+  await expect(region.getByText(/literal markup/)).toHaveText(/<b>literal markup<\/b>/)
+  await expect(region.locator('a')).toHaveCount(1)
+  await expect(region.getByRole('link', { name: '#11' })).toHaveAttribute('href', issue)
+  await expect(region.getByRole('link', { name: '#11' })).toHaveAttribute('rel', 'noopener noreferrer')
+  await page.getByRole('button', { name: 'Русский', exact: true }).click()
+  await expect(region.getByText('Подписки', { exact: true })).toBeVisible()
+  await expect(region.getByText('Subscriptions', { exact: true })).toHaveCount(0)
+  await expect(region).toHaveAttribute('lang', 'ru')
+  expect(await region.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+  notes = '## Changes\n\n- A previous single-language release.'
+  await page.reload()
+  await expect(region.getByText('A previous single-language release.')).toBeVisible()
+  await expect(page.locator('.release-notes .v-btn-toggle')).toHaveCount(0)
+})

@@ -24,9 +24,17 @@ func defaultVersionCheckClient() *http.Client {
 }
 
 var (
-	errNoRelease = errors.New("no release found for channel")
-	errNotNewer  = errors.New("installed version is up to date")
-	errNoAsset   = errors.New("no installable artifact for this platform")
+	errNoRelease       = errors.New("no release found for channel")
+	errNotNewer        = errors.New("installed version is up to date")
+	errNoAsset         = errors.New("no installable artifact for this platform")
+	errReleaseTooLarge = errors.New("release metadata exceeds the size limit")
+)
+
+// The beta feed includes notes and asset metadata for up to 20 releases.
+// Apply the limit to the decompressed response, including trailing data.
+const (
+	maxReleaseBytes     int64 = 1 << 20
+	maxReleaseListBytes int64 = 8 << 20
 )
 
 func errUpdateCheck(msg string) error { return fmt.Errorf("update check: %s", msg) }
@@ -50,10 +58,12 @@ type ghRelease struct {
 // "graduation" case). Returns (release, etag, notModified, err).
 func fetchChannelRelease(client httpDoer, base string, channel string, etag string) (*resolvedRelease, string, bool, error) {
 	url := base + "/releases/latest"
+	limit := maxReleaseBytes
 	if channel == config.UpdateChannelBeta {
 		url = base + "/releases?per_page=20"
+		limit = maxReleaseListBytes
 	}
-	body, respETag, notModified, err := doReleaseRequest(client, url, etag)
+	body, respETag, notModified, err := doReleaseRequest(client, url, etag, limit)
 	if err != nil || notModified {
 		return nil, respETag, notModified, err
 	}
@@ -71,7 +81,7 @@ func fetchChannelRelease(client httpDoer, base string, channel string, etag stri
 	return resolveRelease(&release), respETag, false, nil
 }
 
-func doReleaseRequest(client httpDoer, url string, etag string) ([]byte, string, bool, error) {
+func doReleaseRequest(client httpDoer, url string, etag string, limit int64) ([]byte, string, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), versionCheckTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -100,9 +110,12 @@ func doReleaseRequest(client httpDoer, url string, etag string) ([]byte, string,
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
 		return nil, "", false, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return nil, "", false, err
+	}
+	if int64(len(body)) > limit {
+		return nil, "", false, errReleaseTooLarge
 	}
 	return body, respETag, false, nil
 }

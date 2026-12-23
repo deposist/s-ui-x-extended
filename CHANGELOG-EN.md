@@ -7,25 +7,46 @@ This is the English-language changelog. See `CHANGELOG-RU.md` for Russian and
 
 ## [1.1.2] - 2026-12-23 - Stable release
 
-This release includes all 13 betas. **Back up every panel before upgrading.** The upgrade archives `ccm`, `ocm` and `admin-panel` records in the original database. Those services stop running.
+This release includes all 13 betas and the changes since beta13. You can upgrade directly from 1.1.1 or any beta. **Back up each panel’s database, keys and certificates.** The upgrade stops running `ccm`, `ocm` and `admin-panel` and archives their records in the original database.
+
+[Full release notes](docs/releases/v1.1.2.md) · [Changes by beta](docs/releases/v1.1.2.md#what-each-beta-added) · [Upgrade and rollback](docs/releases/v1.1.2.md#upgrade-and-check)
+
+### User requests
+
+- [#5 · Remote servers](https://github.com/deposist/s-ui-x-extended/issues/5). In Nodes, pair two S-UI installations, assign a client to an inbound on the second server and add it to the existing subscription. Each node has connection checks, limits and diagnostics. Nodes remains in beta.
+- [#11 · Subscription formats](https://github.com/deposist/s-ui-x-extended/issues/11). One URL serves links, sing-box JSON or Clash YAML. The panel checks the path first, then `?format=`, then `Accept`. Clash apps get YAML by default. Both `/json/…` and `/sub/json/…` work. A disabled format returns HTTP 404.
 
 ### Since beta13
 
-- S-UI uses sing-box-extended `v1.14.10-extended-2.7.12`. Search panel settings by name or key and edit nested core options with field explanations and validation. The offline guide switches between English and Russian.
-- Manage inline, local and remote providers from the sidebar. Pick them in outbound groups and check references before renaming or removing a provider. The panel supports Call, per-client Snell keys, manager services, HTTP clients and certificate providers.
-- The panel migrates direct routing actions, rule-set downloads and profiler addresses. It reports a saved change that the core could not apply and identifies missing default routes, DNS servers and rule targets.
-- One subscription URL can return links, JSON or Clash YAML. S-UI checks the path, then `?format=`, then the app’s `Accept` header. Proxy-aware rate limits use the configured trusted proxy list.
-- The XHTTP and mKCP editors explain the transport options. XHTTP checks ranges, separate downloads and conflicting settings before saving. V2Ray QUIC no longer offers unused security, key or header fields. If the default test site is unreachable, client diagnostics still shows the account, expiry and limits.
+- Updated the core to [sing-box-extended `v1.14.10-extended-2.7.12`](https://github.com/deposist/sing-box-extended/tree/v1.14.10-extended-2.7.12). S-UI editors let you search for a key and add nested options, lists and ranges. Field explanations cover the available options for each build and connection type.
+- Added Call settings, individual Snell keys, HTTP clients and certificate providers. The panel checks references between `manager`, `node-manager-api`, `node` and `manager-api`. Give `manager` its own database.
+- Providers can use an inline list, file or URL. A provider can supply all members of a Selector or URLTest group. The panel rejects invalid lists and prevents renaming or removing a provider that a group still uses.
+- XHTTP preserves separate downloads, session settings and HTTP/3 options. It validates ranges and conflicting options. mKCP has field explanations. V2Ray QUIC drops unused fields. VPN editors check client and server options.
+- The upgrade converts legacy `direct` actions, rule-set downloads, Hysteria options and profiler listeners. Startup errors identify missing outbounds and DNS servers. If the core cannot apply a saved change, the administrator sees a warning.
+- Settings search opens the matching field, including Telegram and billing options. The panel exposes cookie policies, audit and IP retention, a monitoring memory limit and public IP certificates. It checks listen addresses, ports and certificate/key pairs.
+- Saving writes only edited values. A failed load blocks saving defaults. Editing unrelated settings preserves tokens, the backup passphrase and concurrent edits. Choose whether a Stars refund through the bot reverses the purchased time and traffic.
+- Subscription rate limits honor trusted proxy settings. Rotating a secret revokes all cached formats. Diagnostics shows expiry and limits even when the test site is down. Editing a disabled node keeps it disabled.
+- The update screen keeps the current release notes available after installation, with a language switch and links to GitHub issues. Fixed Beta channel checks for large release lists.
+- The [offline RU/EN handbook](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html) includes search, examples, 147 panel settings and 754 core option names, including legacy names. Switching languages keeps your place.
 
-### Changes since 1.1.1 across beta1–beta13
+### Changes across beta1–beta13
 
-- **Subscription outbounds (beta2–beta4).** Choose a primary and an optional backup from share links, Base64, sing-box JSON or Clash/Mihomo YAML. Failed refreshes keep the last saved configuration. Health checks return to the recovered primary. If both servers fail, traffic never switches to direct. Optional HWID, OS, model and OS version headers survive restarts and are stripped on cross-origin redirects.
-- **Core and packages (beta1, beta5–beta8).** Routine MTProxy rejections and shutdowns moved to debug. The 1.14.1, 1.14.3 and 1.14.4 updates kept AmneziaWG 3.1, the random-trailers handshake fix and live WireGuard peer changes, updated Clash API and logging, and added TrustTunnel path MTU and MASQUE handshake and L4 proxy controls. Fixed Windows ARM64 ZIPs, Docker instructions, punycode URLs and credential masking. Updated Go, network dependencies and Alpine packages.
-- **Nodes (beta8–beta10).** Pair Master and Slave over HTTPS with a ten-minute, single-use invitation. Preview assignments and publish links after confirmation. Each server enforces its own IP, connection, speed, traffic and expiry limits. Updated Slaves close managed connections after five minutes without renewal. Added delayed start and quota resets for compatible pairs, VLESS TCP checks, per-node usage, missing-link diagnostics and Telegram alerts. Disconnect normally to confirm cleanup. Forced removal hides links immediately.
-- **Configuration and recovery (beta8).** Backups include assignments, limits and charge records. DNS migrations keep HTTPS/H3 paths and nested filters. Interrupted updates resume rollback or cleanup, and a failed certificate renewal keeps the old certificate. Client changes clear old subscription data. Partial TLS overrides keep the base settings. Nested group and provider changes reload the core. Network resets close tracked connections. Late replies no longer overwrite edits. Fixed bulk editing, IPv6 masking, SSH and WebSocket fields, duplicate VPN addresses and validation on import.
-- **Performance and payments (beta11–beta13).** Fixed the AnyTLS close/write race and limited incoming Sudoku WebSocket allocations. Clients load by page while search and sorting cover all records. SQLite handles chart totals and backup history. Paired nodes reuse current subscription data, Slave counts first use once, and AWG avoids redundant writes. Upgrades restore missing CryptoBot invoice references in one database transaction.
+- **Subscription outbounds, beta2–beta4.** Import share links, Base64, sing-box JSON and Clash/Mihomo YAML. Select a primary and backup. Failed refreshes keep the working configuration. If both servers fail, the panel never routes traffic directly. HWID, OS, model and OS version survive restarts. Cross-origin redirects omit the device headers.
+- **Core and platforms, beta1 and beta5–beta8.** Core versions 1.14.1, 1.14.3 and 1.14.4 retained AmneziaWG 3.1, the `random_trailers` fix and live WireGuard peer changes. Clash API modes and log output changed. Routine MTProxy rejections moved to `debug`. TrustTunnel added path MTU controls. MASQUE added a handshake timeout and L4 proxy mode. Fixed Windows ARM64 packaging and Docker instructions.
+- **Nodes, beta8–beta10.** Pair over HTTPS with a ten-minute, one-use invitation. Preview bulk assignments and publish links after Slave confirms. Each server enforces IP, connection, speed, traffic and expiry limits. An updated Slave closes managed connections after five minutes without renewal.
+- **Node diagnostics, beta9–beta10.** Check access deadlines, reasons for missing links, usage and quota remaining. Added VLESS TCP checks and Telegram alerts. Compatible pairs support delayed start and automatic resets. A normal disconnect waits for confirmation. A forced disconnect hides links immediately.
+- **Forms and imports, beta8.** Late replies no longer overwrite edits. Bulk changes appear after a successful save. Fixed literal client search, IPv6 masking, WebSocket headers, SSH usernames, VPN address allocation and VMess port and WireGuard key validation.
+- **Data and recovery, beta8.** Backups include assignments, limits and the full charge history. Migration preserves DNS HTTPS/H3 paths and nested filters. Partial TLS overrides keep base values. Failed certificate renewal keeps the previous certificate. Interrupted upgrades resume cleanup or rollback after file hash checks.
+- **Stability, beta7–beta13.** Core services stop and ports close on restart. Network resets stop old flows from updating counters. Nested group and provider changes reload configuration. Logs and change history mask credentials and Sudoku keys. The beta11 fix prevents an AnyTLS stream closure race. The beta13 fix limits Sudoku WebSocket allocations. Updated Go, networking libraries and Docker packages.
+- **Resource use and payments, beta12–beta13.** Clients load by page with database-wide search and sorting. SQLite calculates chart points and copies history. Nodes reuse current subscription data. Delayed start activates once. AWG skips unchanged counters. Upgrades restore missing CryptoBot invoice references.
 
-[Upgrade, compatibility and rollback](docs/releases/v1.1.2.md) · [Offline handbook](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html)
+### Previously closed issues
+
+These issues closed before 1.1.1. The [issue history table](docs/releases/v1.1.2.md#previously-closed-github-issues) compares the earlier fixes with changes in 1.1.2.
+
+- Connections and clients — [#1 Mieru and XHTTP](https://github.com/deposist/s-ui-x-extended/issues/1), [#4 assigning Sudoku](https://github.com/deposist/s-ui-x-extended/issues/4), [#7 TrustTunnel authentication](https://github.com/deposist/s-ui-x-extended/issues/7).
+- WireGuard — [#2 AmneziaWG support](https://github.com/deposist/s-ui-x-extended/issues/2) and [#6 device management](https://github.com/deposist/s-ui-x-extended/issues/6).
+- Operations — [#3 chart time zone](https://github.com/deposist/s-ui-x-extended/issues/3), [#8 memory use](https://github.com/deposist/s-ui-x-extended/issues/8), [#9 Ubuntu 24.04 installation](https://github.com/deposist/s-ui-x-extended/issues/9).
 
 ## [1.1.2-beta13] - 2026-11-26 - CryptoBot invoice references
 

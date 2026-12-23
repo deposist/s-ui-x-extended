@@ -1,8 +1,11 @@
 package service
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -176,6 +179,45 @@ func TestFetchBetaChannelSelectsBeta10OverBeta9(t *testing.T) {
 	}
 	if notModified || release == nil || release.tag != "v1.0.8-beta10" {
 		t.Fatalf("beta lookup should resolve beta10, got release=%#v notModified=%v", release, notModified)
+	}
+}
+
+func TestBetaReleaseListKeepsStableReleaseBeyondOneMiB(t *testing.T) {
+	// A full page of releases with assets can exceed the single-release limit.
+	earlier := `{"tag_name":"v1.1.2-beta13","body":"` + strings.Repeat("a", 60<<10) + `"},`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("ETag", `"full-page"`)
+		_, _ = io.WriteString(w, "["+strings.Repeat(earlier, 19)+`{"tag_name":"v1.1.2","body":"Full notes"}]`)
+	}))
+	defer server.Close()
+
+	release, etag, unchanged, err := fetchChannelRelease(server.Client(), server.URL, config.UpdateChannelBeta, "")
+	if err != nil || unchanged || etag != `"full-page"` || release == nil || release.tag != "v1.1.2" || release.notes != "Full notes" {
+		t.Fatalf("expected the stable release at the end of the page, etag=%q unchanged=%v err=%v", etag, unchanged, err)
+	}
+}
+
+func TestReleaseSizeLimitRejectsEvenValidJSONPrefixes(t *testing.T) {
+	for _, tt := range []struct {
+		channel string
+		limit   int64
+		prefix  string
+	}{
+		{config.UpdateChannelMain, maxReleaseBytes, `{"tag_name":"v1.1.2"}`},
+		{config.UpdateChannelBeta, maxReleaseListBytes, `[{"tag_name":"v1.1.2"}]`},
+	} {
+		t.Run(tt.channel, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("ETag", `"too-large"`)
+				_, _ = io.WriteString(w, tt.prefix)
+				_, _ = io.WriteString(w, strings.Repeat(" ", int(tt.limit)+1-len(tt.prefix)))
+			}))
+			defer server.Close()
+			release, etag, unchanged, err := fetchChannelRelease(server.Client(), server.URL, tt.channel, "")
+			if !errors.Is(err, errReleaseTooLarge) || release != nil || etag != "" || unchanged {
+				t.Fatalf("oversized metadata must not be cached: etag=%q unchanged=%v err=%v", etag, unchanged, err)
+			}
+		})
 	}
 }
 

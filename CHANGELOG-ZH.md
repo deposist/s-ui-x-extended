@@ -6,25 +6,46 @@
 
 ## [1.1.2] - 2026-12-23 - 正式版
 
-本版包含 beta1 至 beta13 的全部更新。**升级前请分别备份每台面板的数据库。** 旧的 `ccm`、`ocm` 和 `admin-panel` 服务会停止运行，原有记录将归档到原数据库中。
+本次发布包含全部 13 个测试版及 beta13 之后的更新。可以从 1.1.1 或任一测试版直接升级。**升级前请备份每个面板的数据库、密钥和证书。** `ccm`、`ocm` 和 `admin-panel` 将停止运行，原有记录保存在原数据库的归档表中。
+
+[完整发布说明（英文）](docs/releases/v1.1.2.md) · [各测试版的变化](docs/releases/v1.1.2.md#what-each-beta-added) · [升级与回滚](docs/releases/v1.1.2.md#upgrade-and-check)
+
+### 用户反馈
+
+- [#5 · 远程节点管理](https://github.com/deposist/s-ui-x-extended/issues/5)。可在“节点”中绑定两个 S-UI 面板，把第二台服务器的入站分配给客户端。客户端刷新原有订阅即可获得新连接。面板提供连通性检查、限额和逐节点诊断。节点功能仍处于测试阶段。
+- [#11 · 订阅格式](https://github.com/deposist/s-ui-x-extended/issues/11)。同一地址可返回链接、sing-box JSON 或 Clash YAML。面板依次检查路径、`?format=` 和 `Accept` 请求头。未指定格式时，Clash 客户端默认收到 YAML。`/json/…` 和 `/sub/json/…` 均可使用。已停用的格式返回 HTTP 404。
 
 ### beta13 之后的变化
 
-- 内核升级至 sing-box-extended `v1.14.10-extended-2.7.12`。可以按名称或键名搜索面板设置，在表单中查看嵌套选项的说明并检查输入。离线手册支持在同一页面切换英语和俄语。
-- 从侧栏添加内联、本地或远程出站提供者，再将其用于出站组。重命名或删除前，面板会检查引用关系。支持 Call、按客户端分配 Snell 密钥、管理服务、HTTP 客户端和证书提供者。
-- 升级时自动转换旧版直连规则、远程规则集下载设置和性能分析器监听地址。若配置已保存但内核未能应用，面板会提示。启动时会指出默认设置或规则中缺失的出站或 DNS 服务器。
-- 同一订阅路径可返回分享链接、JSON 或 Clash 配置。面板依次检查路径、`?format=` 参数和应用发出的 `Accept` 请求头。通过反向代理访问时，面板依据可信代理列表识别客户端地址并限制请求频率。
-- XHTTP 和 mKCP 表单新增选项说明。保存前会检查 XHTTP 参数范围、独立下载连接以及选项冲突。V2Ray QUIC 不再显示无效的安全、密钥和头部字段。默认测试站点不可用时，客户端诊断仍会显示账户状态、到期时间和限额。
+- 核心升级至 [sing-box-extended `v1.14.10-extended-2.7.12`](https://github.com/deposist/sing-box-extended/tree/v1.14.10-extended-2.7.12)。可以按配置键搜索，编辑嵌套选项、列表和范围。面板根据构建版本和连接类型显示适用的选项、说明和输入检查。
+- 新增 Call 配置、每个客户端独立的 Snell 密钥、HTTP 客户端和证书提供商设置。面板检查 `manager`、`node-manager-api`、`node` 和 `manager-api` 之间的引用。`manager` 需要单独的数据库。
+- 提供商支持内联列表、本地文件和 URL。Selector 和 URLTest 组的全部成员均可来自提供商。面板会检查列表格式，并阻止删除或重命名仍被组引用的提供商。
+- XHTTP 会保留独立下载通道、会话和 HTTP/3 设置，并检查范围和参数冲突。mKCP 增加字段说明。V2Ray QUIC 移除了无效字段。VPN 表单检查客户端和服务器参数。
+- 升级时会转换旧版 `direct` 动作、规则集下载设置、Hysteria 选项和性能分析服务的监听地址。启动错误会指出缺失的出站或 DNS 服务器。已保存的更改若未能在核心中生效，面板会单独提示。
+- 设置搜索可跳转至对应字段，包括 Telegram 和支付选项。新增 Cookie 策略、审计与 IP 记录保留时间、监控内存上限、公网 IP 证书设置。保存前检查监听地址、端口以及证书和密钥是否匹配。
+- 保存时只提交修改过的字段。设置加载失败后无法保存默认值。修改其他设置时保留令牌、备份密码及其他管理员的更改。可指定通过机器人申请 Stars 退款时是否收回已购时长和流量。
+- 订阅限流遵循受信任代理设置。更换订阅密钥后，旧链接的所有缓存格式均失效。即使测试网站无法访问，诊断仍会显示有效期和限额。编辑已停用的节点不会重新启用它。
+- 安装当前版本后仍可在更新页面阅读发布说明、切换英俄语言并打开 GitHub 问题链接。修复 Beta 渠道无法读取较大版本列表的问题。
+- [英俄双语离线手册](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html)提供搜索、设置示例、147 项面板设置和 754 个核心参数名（含旧版名称）。切换语言时保留阅读位置。
 
-### 1.1.1 以来各测试版的主要变化
+### beta1 至 beta13 的主要变化
 
-- **订阅出站（beta2–beta4）**。可从分享链接、Base64 列表、sing-box JSON 或 Clash/Mihomo YAML 中选择主备服务器。刷新失败时保留上次配置。主服务器恢复后自动切回，两台均不可用时不会改走直连。可填写 HWID、系统、设备型号和系统版本。重启后仍保留这些值，跨主机、端口或协议重定向时会移除相应请求头。
-- **内核与安装（beta1、beta5–beta8）**。常见的 MTProxy 认证失败和连接关闭消息改为调试级别。内核经过 1.14.1、1.14.3 和 1.14.4 更新，保留 AmneziaWG 3.1、`random_trailers` 握手修复和 WireGuard 对等端在线管理。更新 Clash API 和日志，增加 TrustTunnel 路径 MTU 选项、MASQUE 握手超时和四层代理设置。修复 Windows ARM64 安装包、Docker 命令、Punycode 域名校验和日志凭据遮盖。更新 Go、网络依赖和 Alpine 软件包。
-- **节点（beta8–beta10）**。Master 和 Slave 通过 HTTPS 配对，一次性邀请在十分钟内有效。支持批量预览，Slave 确认后才发布链接。每台服务器独立执行 IP、连接数、速度、流量和有效期限制。新版 Slave 五分钟内未获续期时会关闭受管连接。兼容版本支持延迟启用和自动重置配额。新增 VLESS TCP 检测、各节点用量、缺失链接原因和 Telegram 告警。正常解绑会等待清理确认，强制解绑会立即移除链接。
-- **配置与恢复（beta8）**。备份包含节点分配、限额和扣款记录。DNS 迁移保留 HTTPS/H3 路径和嵌套过滤条件。升级中断后可继续回滚或清理，证书续签失败时保留原证书。修复订阅缓存、TLS 局部覆盖、出站组重载、网络重置、流量计数、表单异步覆盖、批量编辑、IPv6 遮盖、SSH 和 WebSocket 字段、VPN 地址重复分配及 VMess 和 WireGuard 校验问题。
-- **性能和支付（beta11–beta13）**。修复 AnyTLS 写入和关闭并发问题，限制 Sudoku 接收 WebSocket 帧时的内存分配。客户端列表分页加载，搜索和排序仍覆盖全部记录。SQLite 汇总图表数据并复制备份历史。节点复用有效订阅数据，Slave 只记录一次首次使用，AWG 跳过重复写入。升级时补全旧 CryptoBot 订单缺失的发票编号。
+- **订阅出站，beta2–beta4。** 支持链接、Base64、sing-box JSON 和 Clash/Mihomo YAML。可选主备服务器。刷新失败时保留原有配置，主备均不可用时不会切换至直连。重启后保留 HWID、操作系统、设备型号和系统版本。跨源重定向时不发送设备请求头。
+- **核心与平台，beta1、beta5–beta8。** 核心经历 1.14.1、1.14.3 和 1.14.4，保留 AmneziaWG 3.1、`random_trailers` 握手修复和 WireGuard 对等端热更新。调整 Clash API 模式和日志。常见 MTProxy 认证拒绝记录在 `debug` 级别。TrustTunnel 增加路径 MTU 设置，MASQUE 增加握手超时和四层代理设置。修复 Windows ARM64 打包和 Docker 安装示例。
+- **节点，beta8–beta10。** 使用十分钟内有效的一次性邀请通过 HTTPS 绑定。批量分配可预览，Slave 确认后才发布链接。每台服务器独立执行 IP 数、连接数、速度、流量和有效期限制。新版 Slave 五分钟未收到续期时关闭受管连接。
+- **节点诊断，beta9–beta10。** 可查看授权截止时间、链接缺失原因、流量和剩余额度。增加 VLESS TCP 测试和 Telegram 通知。兼容的面板支持延迟激活和自动重置。正常解绑等待确认，强制解绑立即隐藏链接。
+- **表单与导入，beta8。** 延迟返回的响应不再覆盖修改。批量编辑成功后才更新列表。修复带特殊字符的名称搜索、IPv6 脱敏、WebSocket 请求头、SSH 用户名、VPN 地址分配、VMess 端口和 WireGuard 密钥校验。
+- **数据与恢复，beta8。** 备份包含节点分配、限额和完整扣款记录。迁移保留 DNS HTTPS/H3 路径和嵌套过滤条件。局部覆盖 TLS 时保留其余设置。证书续签失败时保留原证书。升级中断后先校验文件哈希，再继续清理或回滚。
+- **稳定性，beta7–beta13。** 重启时停止相关服务并释放监听端口。重置网络后旧连接不再修改计数。修改嵌套组或提供商后重载配置。日志及变更记录隐藏凭据和 Sudoku 密钥。beta11 修复了 AnyTLS 并发关闭和写入问题，beta13 限制了 Sudoku WebSocket 帧的内存分配。更新 Go、网络库和 Docker 系统包。
+- **资源与支付，beta12–beta13。** 客户端分页加载，搜索和排序覆盖完整列表。SQLite 负责图表汇总和历史记录复制。节点复用仍有效的订阅数据。延迟激活只触发一次。AWG 跳过未变化的计数。升级时补全旧版 CryptoBot 订单缺失的发票编号。
 
-[升级、兼容性和回滚说明（英文）](docs/releases/v1.1.2.md) · [离线手册（英文和俄文）](https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/docs/S-UI-X-Extended.html)
+### 此前已关闭的问题
+
+以下问题均在 1.1.1 发布前关闭。[问题对照表（英文）](docs/releases/v1.1.2.md#previously-closed-github-issues)列出了原有修复和 1.1.2 的后续改进。
+
+- 连接与客户端 — [#1 Mieru 和 XHTTP](https://github.com/deposist/s-ui-x-extended/issues/1)、[#4 分配 Sudoku 入站](https://github.com/deposist/s-ui-x-extended/issues/4)、[#7 TrustTunnel 认证](https://github.com/deposist/s-ui-x-extended/issues/7)。
+- WireGuard — [#2 AmneziaWG 支持](https://github.com/deposist/s-ui-x-extended/issues/2)、[#6 设备管理](https://github.com/deposist/s-ui-x-extended/issues/6)。
+- 运维 — [#3 图表时区](https://github.com/deposist/s-ui-x-extended/issues/3)、[#8 内存占用](https://github.com/deposist/s-ui-x-extended/issues/8)、[#9 在 Ubuntu 24.04 上安装](https://github.com/deposist/s-ui-x-extended/issues/9)。
 
 ## [1.1.2-beta13] - 2026-11-26 - 恢复 CryptoBot 发票编号
 

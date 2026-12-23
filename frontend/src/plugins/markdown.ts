@@ -1,6 +1,7 @@
 export type MarkdownInline =
   | { type: 'text'; text: string }
   | { type: 'strong'; text: string }
+  | { type: 'link'; text: string; href: string }
   | { type: 'code'; text: string }
 
 export type MarkdownBlock =
@@ -19,7 +20,17 @@ export const parseMarkdownInline = (value: string): MarkdownInline[] => {
   let index = 0
 
   const pushText = (text: string) => {
-    if (text) segments.push({ type: 'text', text })
+    // Links in release notes may only navigate to the project's GitHub pages.
+    const links = /\[([^\]\n]{1,180})\]\((https:\/\/github\.com\/deposist\/(?:s-ui-x-extended|sing-box-extended)\/(?:issues|pull|blob|tree|releases)\/[^\s()<>]+)\)/g
+    let start = 0
+    for (const match of text.matchAll(links)) {
+      const [markup, label, href] = match
+      if (text[match.index - 1] === '!' || href.includes('\\') || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(href)) continue
+      if (match.index > start) segments.push({ type: 'text', text: text.slice(start, match.index) })
+      segments.push({ type: 'link', text: label, href })
+      start = match.index + markup.length
+    }
+    if (start < text.length) segments.push({ type: 'text', text: text.slice(start) })
   }
 
   while (index < value.length) {
