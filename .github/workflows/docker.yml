@@ -50,13 +50,14 @@ jobs:
   build-and-gate-platform:
     name: Build and gate ${{ matrix.arch }}
     needs: release-ref
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux/amd64, arch: amd64 }
-          - { platform: linux/arm64, arch: arm64 }
+          - { platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - name: Check out release tooling
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -85,9 +86,6 @@ jobs:
             END { if (!alpine || count != 1) exit 1 }
           ' Dockerfile > "$file"
           echo "file=$file" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4

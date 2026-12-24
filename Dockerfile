@@ -1,8 +1,7 @@
 # Base images pinned by digest (multi-arch manifest list) for reproducibility and
 # supply-chain integrity; refresh digests (and any version bump) via Dependabot.
-# Build on the target platform. The backend uses CGO and the musl Cronet
-# archive for that same architecture, so a BUILDPLATFORM stage cannot link it.
-FROM node:alpine@sha256:3ad34ca6292aec4a91d8ddeb9229e29d9c2f689efd0dd242860889ac71842eba AS front-builder
+# Only static web assets cross into the target image. Run Vite natively.
+FROM --platform=$BUILDPLATFORM node:alpine@sha256:3ad34ca6292aec4a91d8ddeb9229e29d9c2f689efd0dd242860889ac71842eba AS front-builder
 WORKDIR /app/frontend
 COPY core/capabilities/*.json /app/core/capabilities/
 COPY frontend/ ./
@@ -10,6 +9,7 @@ COPY frontend/ ./
 # package-lock.json — matches CI/release and fails closed on lockfile drift.
 RUN npm ci && npm run build
 
+# CGO and the musl Cronet archive must match the target architecture.
 FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS backend-builder
 WORKDIR /app
 ARG TARGETARCH
